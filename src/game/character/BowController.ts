@@ -1,68 +1,74 @@
 import Phaser from "phaser";
 import {
-  ARROW_FIGURE,
-  BOW_LIMB,
-  STRING_REST_LOCAL,
-  TIP_BOTTOM_LOCAL,
-  TIP_TOP_LOCAL,
-  type SegmentSpec,
+  ARROW_NATIVE_ANGLE,
+  ARROW_SPEC,
+  BOW_TIP_BOTTOM,
+  BOW_TIP_TOP,
+  DESIGN_ANCHOR,
+  DRAW_HAND_READY,
+  STRING_REST,
+  type Joint,
 } from "./CharacterLayout";
 
-function pivotOrigin(spec: SegmentSpec): { x: number; y: number } {
-  return { x: spec.pivotX / spec.width, y: spec.pivotY / spec.height };
-}
+const toLocal = (p: Joint): Joint => ({
+  x: p.x - DESIGN_ANCHOR.x,
+  y: p.y - DESIGN_ANCHOR.y,
+});
+
+const TIP_TOP = toLocal(BOW_TIP_TOP);
+const TIP_BOTTOM = toLocal(BOW_TIP_BOTTOM);
+const REST_POS = toLocal(STRING_REST);
+const READY_PINCH = toLocal(DRAW_HAND_READY);
 
 /**
- * Bow limb + nocked arrow figure + flexing bowstring, parented to the aim
- * (bow) group whose origin is the grip. All coordinates are bow-group-local
- * design units (the rig's scaled container applies the uniform scale).
+ * Weapon overlay for Approach A (Unified Character):
+ * - Renders the single authoritative dynamic bowstring (`Phaser.GameObjects.Graphics`)
+ *   connecting the exact bow nock tips through the drawing-hand vertex.
+ * - Renders the single nocked arrow (`rahul-arrow`), hidden on release so only
+ *   one arrow exists across READY -> DRAW -> RELEASE -> FLIGHT -> RECOVER.
  *
- * - Bow limb: cut from the base illustration, pivot at the grip.
- * - Arrow figure: the base illustration's own arrow (fletching at the draw
- *   hand, shaft through the grip), pivot at the grip; shifts along the aim
- *   axis with the draw hand so its tail stays on the string.
- * - Bowstring: procedural Graphics from tip to tip via the draw point
- *   (hand-derived while drawn, snapping to the rest centre on release).
+ * All coordinates are relative to `DESIGN_ANCHOR` inside `RahulRig.scaled`.
  */
 export class BowController {
   readonly group: Phaser.GameObjects.Container;
   private stringGfx: Phaser.GameObjects.Graphics;
-  private arrowFigure: Phaser.GameObjects.Image;
-  /** Local point where the string is currently pulled to (design units). */
-  stringCenter = { x: STRING_REST_LOCAL.x, y: STRING_REST_LOCAL.y };
+  private arrowImg: Phaser.GameObjects.Image;
+  stringCenter: Joint = { x: READY_PINCH.x, y: READY_PINCH.y };
 
   constructor(scene: Phaser.Scene) {
     this.group = scene.add.container(0, 0);
 
-    const limbOrigin = pivotOrigin(BOW_LIMB);
-    const limb = scene.add
-      .image(0, 0, BOW_LIMB.texture)
-      .setOrigin(limbOrigin.x, limbOrigin.y)
-      .setDepth(20);
+    this.stringGfx = scene.add.graphics();
+    this.arrowImg = scene.add
+      .image(READY_PINCH.x, READY_PINCH.y, ARROW_SPEC.texture)
+      .setOrigin(ARROW_SPEC.pivotX / ARROW_SPEC.width, ARROW_SPEC.pivotY / ARROW_SPEC.height)
+      .setRotation(ARROW_NATIVE_ANGLE);
 
-    const arrowOrigin = pivotOrigin(ARROW_FIGURE);
-    this.arrowFigure = scene.add
-      .image(0, 0, ARROW_FIGURE.texture)
-      .setOrigin(arrowOrigin.x, arrowOrigin.y)
-      .setDepth(18);
-
-    this.stringGfx = scene.add.graphics().setDepth(25);
-
-    this.group.add([this.arrowFigure, limb, this.stringGfx]);
+    this.group.add([this.stringGfx, this.arrowImg]);
     this.redraw();
   }
 
-  /** Slide the nocked arrow along the aim axis so its tail tracks the hand. */
-  setArrowShiftPx(shift: number): void {
-    this.arrowFigure.setX(shift);
+  /** Position the nocked arrow's tail (nock) and rotation in rig-scaled coords. */
+  setArrowPose(designPinch: Joint, angleRad: number): void {
+    this.arrowImg.setPosition(
+      designPinch.x - DESIGN_ANCHOR.x,
+      designPinch.y - DESIGN_ANCHOR.y,
+    );
+    this.arrowImg.setRotation(angleRad);
   }
 
   setNockedVisible(visible: boolean): void {
-    this.arrowFigure.setVisible(visible);
+    this.arrowImg.setVisible(visible);
   }
 
-  setStringCenter(x: number, y: number): void {
-    this.stringCenter = { x, y };
+  /** Set the string vertex in design coordinates, blended toward rest on release. */
+  setStringVertex(designVertex: Joint, releaseFactor: number): void {
+    const vx = designVertex.x - DESIGN_ANCHOR.x;
+    const vy = designVertex.y - DESIGN_ANCHOR.y;
+    this.stringCenter = {
+      x: vx + (REST_POS.x - vx) * releaseFactor,
+      y: vy + (REST_POS.y - vy) * releaseFactor,
+    };
     this.redraw();
   }
 
@@ -70,11 +76,11 @@ export class BowController {
     const g = this.stringGfx;
     const c = this.stringCenter;
     g.clear();
-    g.lineStyle(5, 0x3a2410, 0.95);
+    g.lineStyle(5, 0x2d1608, 0.98);
     g.beginPath();
-    g.moveTo(TIP_TOP_LOCAL.x, TIP_TOP_LOCAL.y);
+    g.moveTo(TIP_TOP.x, TIP_TOP.y);
     g.lineTo(c.x, c.y);
-    g.lineTo(TIP_BOTTOM_LOCAL.x, TIP_BOTTOM_LOCAL.y);
+    g.lineTo(TIP_BOTTOM.x, TIP_BOTTOM.y);
     g.strokePath();
   }
 
