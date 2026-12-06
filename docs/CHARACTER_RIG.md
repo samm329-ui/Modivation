@@ -202,3 +202,6 @@ See character/anatomy_diagram.jpg. Both arms are two-segment IK chains (ArmIK so
 - At aim extremes (+-40 deg cone) seam wedges at shoulders/elbows can open a few pixels; joint caps minimise this. The draw sleeve bunch swings slightly in RELEASE/RECOVER (brief, small wrist deltas by design).
 - Bowstring is procedural Graphics (by design); the base illustration string pixels were excluded from layers.
 
+
+> **Update:** the rig was rebuilt on the supplied asset-pack PNGs (public/assets/rahul-pack/) with a hierarchical shoulder->elbow rig. See RIG_AUDIT.md (Pack rebuild section) - it supersedes the layer layout described earlier in this document.
+
