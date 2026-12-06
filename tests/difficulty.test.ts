@@ -4,28 +4,28 @@ import { DifficultyManager } from "../src/game/systems/DifficultyManager";
 const D = 60;
 
 describe("difficulty progression", () => {
-  it("normal: spawn interval interpolates 1200 -> 650 over 60s", () => {
+  it("normal: spawn interval interpolates 2000 -> 950 over 60s", () => {
     const dm = new DifficultyManager("normal");
-    expect(dm.spawnIntervalAt(0, D)).toBe(1200);
-    expect(dm.spawnIntervalAt(60, D)).toBe(650);
+    expect(dm.spawnIntervalAt(0, D)).toBe(2000);
+    expect(dm.spawnIntervalAt(60, D)).toBe(950);
     const mid = dm.spawnIntervalAt(30, D);
-    expect(mid).toBeGreaterThan(650);
-    expect(mid).toBeLessThan(1200);
-    // eased (p^2): at 30s progress .25 -> 1200 - 550*.25 = 1062.5
-    expect(mid).toBeCloseTo(1062.5, 5);
+    expect(mid).toBeGreaterThan(950);
+    expect(mid).toBeLessThan(2000);
+    // eased (p^2): at 30s progress .25 -> 2000 - 1050*.25 = 1737.5
+    expect(mid).toBeCloseTo(1737.5, 5);
   });
 
-  it("easy and hard end-points match the spec table", () => {
+  it("easy and hard end-points match the corrected spec table", () => {
     const easy = new DifficultyManager("easy");
-    expect(easy.spawnIntervalAt(0, D)).toBe(1500);
-    expect(easy.spawnIntervalAt(60, D)).toBe(1000);
-    expect(easy.balloonSpeedAt(0, D)).toBe(90);
-    expect(easy.balloonSpeedAt(60, D)).toBe(170);
+    expect(easy.spawnIntervalAt(0, D)).toBe(2400);
+    expect(easy.spawnIntervalAt(60, D)).toBe(1300);
+    expect(easy.balloonSpeedAt(0, D)).toBe(65);
+    expect(easy.balloonSpeedAt(60, D)).toBe(150);
     const hard = new DifficultyManager("hard");
-    expect(hard.spawnIntervalAt(0, D)).toBe(900);
-    expect(hard.spawnIntervalAt(60, D)).toBe(400);
-    expect(hard.balloonSpeedAt(0, D)).toBe(160);
-    expect(hard.balloonSpeedAt(60, D)).toBe(320);
+    expect(hard.spawnIntervalAt(0, D)).toBe(1600);
+    expect(hard.spawnIntervalAt(60, D)).toBe(700);
+    expect(hard.balloonSpeedAt(0, D)).toBe(110);
+    expect(hard.balloonSpeedAt(60, D)).toBe(280);
   });
 
   it("interval decreases and speed increases monotonically", () => {
@@ -47,8 +47,8 @@ describe("difficulty progression", () => {
 
   it("clamps progress outside [0, duration]", () => {
     const dm = new DifficultyManager("normal");
-    expect(dm.spawnIntervalAt(-10, D)).toBe(1200);
-    expect(dm.spawnIntervalAt(600, D)).toBe(650);
+    expect(dm.spawnIntervalAt(-10, D)).toBe(2000);
+    expect(dm.spawnIntervalAt(600, D)).toBe(950);
   });
 
   it("stage boundaries", () => {
@@ -66,9 +66,9 @@ describe("difficulty progression", () => {
   });
 
   it("group spawns only after 35s and below the cap", () => {
-    const dm = new DifficultyManager("normal"); // max 7, chance .12
+    const dm = new DifficultyManager("normal"); // max 6, chance .10
     expect(dm.wantsGroupSpawn(20, 2, 0)).toBe(false); // too early
-    expect(dm.wantsGroupSpawn(40, 6, 0)).toBe(false); // at cap-1
+    expect(dm.wantsGroupSpawn(40, 5, 0)).toBe(false); // at cap-1
     expect(dm.wantsGroupSpawn(40, 2, 0.5)).toBe(false); // roll above chance
     expect(dm.wantsGroupSpawn(40, 2, 0.05)).toBe(true);
     const easy = new DifficultyManager("easy");
