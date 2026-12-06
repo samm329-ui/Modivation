@@ -1,0 +1,25 @@
+{
+  "name": "modi-promise-pop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Modi Promise Pop — a lightweight browser political-satire arcade game. Unofficial parody; not affiliated with any political party or public figure.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "phaser": "^3.60.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2",
+    "typescript": "^5.4.5",
+    "vite": "^5.2.0",
+    "vitest": "^1.6.0"
+  }
+}
