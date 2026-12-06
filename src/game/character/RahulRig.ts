@@ -1,95 +1,63 @@
 import Phaser from "phaser";
 import {
-  BASE_BODY,
-  BOW_ELBOW,
-  BOW_FOREARM,
+  AIM_MAX,
+  AIM_MIN,
+  ARROW_NATIVE_ANGLE,
+  BASE_PIVOT,
+  BOW_ARROW_REST,
   BOW_GRIP,
-  BOW_LIMB,
-  BOW_SHOULDER,
-  BOW_UPPER,
-  BOW_WRIST,
-  BONE_LENGTHS,
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
   DESIGN_ANCHOR,
   DESIGN_CONTENT,
-  DRAW_ELBOW,
-  DRAW_FOREARM,
-  DRAW_HAND,
-  DRAW_SHOULDER,
-  DRAW_UPPER,
-  DRAW_WRIST,
-  DRAW_WRIST_PULLED,
-  DRAW_WRIST_READY,
-  STRING_REST_LOCAL,
-  AIM_MIN,
-  AIM_MAX,
+  DRAW_HAND_PULLED,
+  DRAW_HAND_READY,
+  FINGERS_FG,
   type Joint,
-  type SegmentSpec,
 } from "./CharacterLayout";
 import { BowController } from "./BowController";
-import { solveTwoJointIK, clampAimAngle } from "../systems/ArmIK";
+import { clampAimAngle } from "../systems/ArmIK";
 
-interface Pose {
+export interface Pose {
   aimDelta: number;
-  wrist: Joint;
-  releaseFactor: number; // 0 = string on hand (drawn), 1 = string at rest
-}
-
-function rot(p: Joint, c: Joint, a: number): Joint {
-  const cos = Math.cos(a);
-  const sin = Math.sin(a);
-  return {
-    x: c.x + (p.x - c.x) * cos - (p.y - c.y) * sin,
-    y: c.y + (p.x - c.x) * sin + (p.y - c.y) * cos,
-  };
-}
-
-function pickBend(
-  shoulder: Joint, wrist: Joint, elbowBase: Joint, l1: number, l2: number,
-): 1 | -1 {
-  let best: 1 | -1 = 1;
-  let bestErr = Infinity;
-  for (const sign of [1, -1] as const) {
-    const sol = solveTwoJointIK(shoulder, wrist, l1, l2, sign);
-    const err = Math.hypot(sol.elbow.x - elbowBase.x, sol.elbow.y - elbowBase.y);
-    if (err < bestErr) {
-      bestErr = err;
-      best = sign;
-    }
-  }
-  return best;
+  /** Draw-hand vertex in design coords (animator pose.wx/wy semantics). */
+  hand: Joint;
+  releaseFactor: number; // 0 = string at draw hand, 1 = string snapped to rest
 }
 
 /**
- * Reconstructed Rahul rig (correction pass — see docs/CHARACTER_RIG.md).
+ * Unified character rig (Approach A — see docs/RIG_AUDIT.md).
  *
- * Layers cut from the single base illustration reassemble pixel-perfectly at
- * the reference pose. Both arms are two-segment IK chains with true pivots:
- *   bow arm:  shoulder → bowUpper → elbow → bowForearm(+hand) at the grip
- *   draw arm: shoulder → drawUpper → elbow → drawForearm(+hand) at the string
- * `applyPose` is a pure function of (aimDelta, draw wrist target, release
- * factor) — no accumulated rotations, so the character always returns to
- * exactly the reference pose.
+ * Preserves 100% of the approved original 1313×1198 illustration without
+ * joint separation, floating limbs, or duplicate body parts:
+ *
+ *   root (position & recoil)
+ *   └─ scaled (uniform viewport scale)
+ *      ├─ bodyPivot (subtle cohesive idle breathing & draw brace)
+ *      │  ├─ characterImg (rahul-character, 1313×1198, baked arrow/string removed)
+ *      │  ├─ bow.group (single dynamic bowstring + single nocked arrow)
+ *      │  └─ fingersFgImg (drawing hand pinching fingers in front of nock/string)
+ *
+ * `applyPose` is a pure deterministic function of (aimDelta, hand, releaseFactor),
+ * so repeated shots never accumulate transform drift.
  */
 export class RahulRig {
   readonly root: Phaser.GameObjects.Container;
   private scaled: Phaser.GameObjects.Container;
+  private bodyPivot: Phaser.GameObjects.Container;
+  private characterImg: Phaser.GameObjects.Image;
+  private fingersFgImg: Phaser.GameObjects.Image;
   readonly bowGroup: Phaser.GameObjects.Container;
   readonly bow: BowController;
-  private bowUpperImg: Phaser.GameObjects.Image;
-  private bowForeImg: Phaser.GameObjects.Image;
-  private drawUpperImg: Phaser.GameObjects.Image;
-  private drawForeImg: Phaser.GameObjects.Image;
 
-  private readonly bendBow: 1 | -1;
-  private readonly bendDraw: 1 | -1;
-  private readonly baseBowUpperAngle: number;
-  private readonly baseBowForeAngle: number;
-  private readonly baseDrawUpperAngle: number;
-  private readonly baseDrawForeAngle: number;
-
-  private pose: Pose = { aimDelta: 0, wrist: { ...DRAW_WRIST_READY }, releaseFactor: 0 };
+  private pose: Pose = {
+    aimDelta: 0,
+    hand: { ...DRAW_HAND_READY },
+    releaseFactor: 0,
+  };
+  private breathPhaseScaleY = 1;
+  private breathPhaseScaleX = 1;
   scaleFactor = 1;
-  /** Screen-space x of the grip (informational; spawning uses the cone). */
   spawnSafeX = 0;
 
   constructor(scene: Phaser.Scene) {
@@ -97,110 +65,68 @@ export class RahulRig {
     this.scaled = scene.add.container(0, 0);
     this.root.add(this.scaled);
 
-    const at = (p: Joint) => ({ x: p.x - DESIGN_ANCHOR.x, y: p.y - DESIGN_ANCHOR.y });
-    const seg = (spec: SegmentSpec, depth: number) =>
-      scene.add
-        .image(0, 0, spec.texture)
-        .setOrigin(spec.pivotX / spec.width, spec.pivotY / spec.height)
-        .setDepth(depth);
+    // Pivot container at the kneeling base so idle breathing & draw brace stay grounded.
+    const pivotLocalX = BASE_PIVOT.x - DESIGN_ANCHOR.x;
+    const pivotLocalY = BASE_PIVOT.y - DESIGN_ANCHOR.y;
+    this.bodyPivot = scene.add.container(pivotLocalX, pivotLocalY);
+    this.scaled.add(this.bodyPivot);
 
-    // Static base body (head/torso/vest/legs/quiver — one coherent piece).
-    const baseBody = scene.add
-      .image(BASE_BODY.offsetX - DESIGN_ANCHOR.x, BASE_BODY.offsetY - DESIGN_ANCHOR.y, BASE_BODY.texture)
+    // Character canvas placed so top-left (0,0) aligns with (-DESIGN_ANCHOR.x, -DESIGN_ANCHOR.y)
+    // relative to `scaled` (offset by -pivotLocal inside bodyPivot).
+    this.characterImg = scene.add
+      .image(-pivotLocalX - DESIGN_ANCHOR.x, -pivotLocalY - DESIGN_ANCHOR.y, "rahul-character")
       .setOrigin(0, 0)
-      .setDepth(0);
-    this.scaled.add(baseBody);
+      .setDisplaySize(CANVAS_WIDTH, CANVAS_HEIGHT);
+    this.bodyPivot.add(this.characterImg);
 
-    this.drawUpperImg = seg(DRAW_UPPER, 5);
-    this.bowUpperImg = seg(BOW_UPPER, 6);
-    this.bowForeImg = seg(BOW_FOREARM, 15);
-    this.drawForeImg = seg(DRAW_FOREARM, 17);
-    this.scaled.add([this.drawUpperImg, this.bowUpperImg, this.bowForeImg, this.drawForeImg]);
-
-    // Bow group at the grip: arrow figure + limb + string (BowController).
-    const gripLocal = at(BOW_GRIP);
-    this.bowGroup = scene.add.container(gripLocal.x, gripLocal.y).setDepth(20);
+    // Bow overlay container positioned so its origin corresponds to `scaled` origin (DESIGN_ANCHOR).
     this.bow = new BowController(scene);
-    this.bowGroup.add(this.bow.group);
-    this.scaled.add(this.bowGroup);
+    this.bowGroup = this.bow.group;
+    this.bowGroup.setPosition(-pivotLocalX, -pivotLocalY);
+    this.bodyPivot.add(this.bowGroup);
 
-    this.bendBow = pickBend(BOW_SHOULDER, BOW_WRIST, BOW_ELBOW, BONE_LENGTHS.bowUpper, BONE_LENGTHS.bowForearm);
-    this.bendDraw = pickBend(DRAW_SHOULDER, DRAW_WRIST, DRAW_ELBOW, BONE_LENGTHS.drawUpper, BONE_LENGTHS.drawForearm);
-    this.baseBowUpperAngle = Math.atan2(BOW_ELBOW.y - BOW_SHOULDER.y, BOW_ELBOW.x - BOW_SHOULDER.x);
-    this.baseBowForeAngle = Math.atan2(BOW_WRIST.y - BOW_ELBOW.y, BOW_WRIST.x - BOW_ELBOW.x);
-    this.baseDrawUpperAngle = Math.atan2(DRAW_ELBOW.y - DRAW_SHOULDER.y, DRAW_ELBOW.x - DRAW_SHOULDER.x);
-    this.baseDrawForeAngle = Math.atan2(DRAW_WRIST.y - DRAW_ELBOW.y, DRAW_WRIST.x - DRAW_ELBOW.x);
+    // Foreground pinching fingers over the arrow nock and bowstring vertex.
+    this.fingersFgImg = scene.add
+      .image(
+        -pivotLocalX + FINGERS_FG.x - DESIGN_ANCHOR.x,
+        -pivotLocalY + FINGERS_FG.y - DESIGN_ANCHOR.y,
+        FINGERS_FG.texture,
+      )
+      .setOrigin(0, 0)
+      .setDisplaySize(FINGERS_FG.width, FINGERS_FG.height);
+    this.bodyPivot.add(this.fingersFgImg);
 
     this.applyPose(this.pose);
-    void at;
   }
 
-  // ------------------------------------------------------------ pose solver
-  private placeSegment(
-    img: Phaser.GameObjects.Image, joint: Joint, angle: number, baseAngle: number,
-  ): void {
-    img.setPosition(joint.x - DESIGN_ANCHOR.x, joint.y - DESIGN_ANCHOR.y);
-    img.setRotation(angle - baseAngle);
-  }
-
-  /**
-   * Deterministic pose: pure function of aim delta, draw-wrist target and
-   * string release factor. Calling with the READY values reproduces the
-   * base illustration exactly.
-   */
+  /** Pure pose evaluation: updates bowstring tension, nocked arrow angle, and cohesive draw brace. */
   applyPose(pose: Pose): void {
-    this.pose = { aimDelta: pose.aimDelta, wrist: { ...pose.wrist }, releaseFactor: pose.releaseFactor };
-    const { aimDelta, wrist, releaseFactor } = this.pose;
+    this.pose = {
+      aimDelta: pose.aimDelta,
+      hand: { ...pose.hand },
+      releaseFactor: pose.releaseFactor,
+    };
+    const { aimDelta, hand, releaseFactor } = this.pose;
 
-    // Bow arm: wrist/grip rotate around the bow shoulder by the aim delta.
-    const bowWrist = rot(BOW_WRIST, BOW_SHOULDER, aimDelta);
-    const gripNow = rot(BOW_GRIP, BOW_SHOULDER, aimDelta);
-    const bowSol = solveTwoJointIK(BOW_SHOULDER, bowWrist, BONE_LENGTHS.bowUpper, BONE_LENGTHS.bowForearm, this.bendBow);
-    const bowUpperAngle = bowSol.upperAngle;
-    const bowForeAngle = Math.atan2(bowWrist.y - bowSol.elbow.y, bowWrist.x - bowSol.elbow.x);
-    this.placeSegment(this.bowUpperImg, BOW_SHOULDER, bowUpperAngle, this.baseBowUpperAngle);
-    this.placeSegment(this.bowForeImg, bowSol.elbow, bowForeAngle, this.baseBowForeAngle);
+    // Subtle cohesive brace backward during draw (0..1 derived from hand pull), zero joint tearing.
+    const pullSpan = Math.max(1, DRAW_HAND_READY.x - DRAW_HAND_PULLED.x);
+    const drawT = Phaser.Math.Clamp((DRAW_HAND_READY.x - hand.x) / pullSpan, 0, 1);
+    const braceRot = -0.012 * drawT * (1 - releaseFactor);
+    this.bodyPivot.setRotation(braceRot);
 
-    // Draw arm: IK to the requested wrist target.
-    const drawSol = solveTwoJointIK(DRAW_SHOULDER, wrist, BONE_LENGTHS.drawUpper, BONE_LENGTHS.drawForearm, this.bendDraw);
-    const drawUpperAngle = drawSol.upperAngle;
-    const drawForeAngle = Math.atan2(wrist.y - drawSol.elbow.y, wrist.x - drawSol.elbow.x);
-    this.placeSegment(this.drawUpperImg, DRAW_SHOULDER, drawUpperAngle, this.baseDrawUpperAngle);
-    this.placeSegment(this.drawForeImg, drawSol.elbow, drawForeAngle, this.baseDrawForeAngle);
-
-    // Draw hand centre (forearm segment is rigid past the wrist).
-    const foreDelta = drawForeAngle - this.baseDrawForeAngle;
-    const handOff = rot(
-      { x: DRAW_HAND.x - DRAW_WRIST.x, y: DRAW_HAND.y - DRAW_WRIST.y },
-      { x: 0, y: 0 },
-      foreDelta,
-    );
-    const handDesign: Joint = { x: wrist.x + handOff.x, y: wrist.y + handOff.y };
-
-    // Bow group at the (rotated) grip.
-    this.bowGroup.setPosition(gripNow.x - DESIGN_ANCHOR.x, gripNow.y - DESIGN_ANCHOR.y);
-    this.bowGroup.setRotation(aimDelta);
-
-    // Nocked arrow tail tracks the hand along the aim axis.
-    const aimDir = { x: Math.cos(aimDelta), y: Math.sin(aimDelta) };
-    const tailShift =
-      (handDesign.x - DRAW_HAND.x) * aimDir.x + (handDesign.y - DRAW_HAND.y) * aimDir.y;
-    this.bow.setArrowShiftPx(tailShift);
-
-    // Bowstring centre: on the hand while drawn, snapping to rest on release.
-    const handLocal = rot(handDesign, gripNow, -aimDelta);
-    const cx = handLocal.x + (STRING_REST_LOCAL.x - handLocal.x) * releaseFactor;
-    const cy = handLocal.y + (STRING_REST_LOCAL.y - handLocal.y) * releaseFactor;
-    this.bow.setStringCenter(cx, cy);
+    // Subtle aim tilt of the nocked arrow around the drawing hand nock (never detaches from fingers).
+    const arrowTilt = Phaser.Math.Clamp(aimDelta * 0.12, -0.075, 0.075);
+    this.bow.setArrowPose(hand, ARROW_NATIVE_ANGLE + arrowTilt);
+    this.bow.setStringVertex(hand, releaseFactor);
   }
 
-  /** Compatibility shim: 0..1 draw amount (READY → pulled) at current aim. */
+  /** Compatibility shim: 0..1 draw amount (READY -> pulled) at current aim. */
   setDrawAmount(amount: number): void {
-    const w = {
-      x: DRAW_WRIST_READY.x + (DRAW_WRIST_PULLED.x - DRAW_WRIST_READY.x) * amount,
-      y: DRAW_WRIST_READY.y + (DRAW_WRIST_PULLED.y - DRAW_WRIST_READY.y) * amount,
+    const hand = {
+      x: DRAW_HAND_READY.x + (DRAW_HAND_PULLED.x - DRAW_HAND_READY.x) * amount,
+      y: DRAW_HAND_READY.y + (DRAW_HAND_PULLED.y - DRAW_HAND_READY.y) * amount,
     };
-    this.applyPose({ aimDelta: this.pose.aimDelta, wrist: w, releaseFactor: 0 });
+    this.applyPose({ aimDelta: this.pose.aimDelta, hand, releaseFactor: 0 });
   }
 
   setAimAngle(angle: number): void {
@@ -217,32 +143,23 @@ export class RahulRig {
 
   // --------------------------------------------------------------- geometry
   getBowGripWorld(out = new Phaser.Math.Vector2()): Phaser.Math.Vector2 {
-    const m = this.bowGroup.getWorldTransformMatrix(
-      new Phaser.GameObjects.Components.TransformMatrix(),
-    );
-    return m.transformPoint(0, 0, out) as Phaser.Math.Vector2;
+    const w = this.designToWorld(BOW_GRIP);
+    out.set(w.x, w.y);
+    return out;
   }
 
   getReleasePoint(angle: number, out = new Phaser.Math.Vector2()): Phaser.Math.Vector2 {
-    const grip = this.getBowGripWorld(out);
-    const ahead = 150 * this.scaleFactor;
-    grip.x += Math.cos(angle) * ahead;
-    grip.y += Math.sin(angle) * ahead;
-    return grip;
+    const rest = this.designToWorld(BOW_ARROW_REST);
+    const ahead = 130 * this.scaleFactor;
+    out.set(rest.x + Math.cos(angle) * ahead, rest.y + Math.sin(angle) * ahead);
+    return out;
   }
 
-  /** Aim delta (rad) that points the bow at a world target (iterated, clamped to the cone). */
   aimDeltaFor(worldX: number, worldY: number): number {
-    let delta = this.pose.aimDelta;
-    for (let i = 0; i < 2; i++) {
-      const gripDesign = rot(BOW_GRIP, BOW_SHOULDER, delta);
-      const gripWorld = this.designToWorld(gripDesign);
-      delta = clampAimAngle(Math.atan2(worldY - gripWorld.y, worldX - gripWorld.x), AIM_MIN, AIM_MAX);
-    }
-    return delta;
+    const grip = this.designToWorld(BOW_GRIP);
+    return clampAimAngle(Math.atan2(worldY - grip.y, worldX - grip.x), AIM_MIN, AIM_MAX);
   }
 
-  /** Back-compat: clamped absolute aim angle toward a world target. */
   aimAngleTo(targetX: number, targetY: number): number {
     return this.aimDeltaFor(targetX, targetY);
   }
@@ -257,12 +174,12 @@ export class RahulRig {
   // ---------------------------------------------------------------- layout
   layout(viewWidth: number, viewHeight: number): void {
     const aspect = viewWidth / Math.max(1, viewHeight);
-    const contentW = 1136; // design 114..1250
+    const contentW = 1050;
     let s: number;
     if (aspect < 1.1) {
-      s = Math.min((viewHeight * 0.4) / DESIGN_CONTENT.height, (viewWidth - 8) / contentW);
+      s = Math.min((viewHeight * 0.35) / DESIGN_CONTENT.height, (viewWidth - 8) / contentW);
     } else {
-      s = Math.min((viewHeight * 0.52) / DESIGN_CONTENT.height, (viewWidth * 0.46) / contentW);
+      s = Math.min((viewHeight * 0.45) / DESIGN_CONTENT.height, (viewWidth * 0.46) / contentW);
     }
     s = Math.min(0.62, Math.max(0.1, s));
     this.scaleFactor = s;
@@ -274,23 +191,31 @@ export class RahulRig {
     this.applyPose(this.pose);
   }
 
-  /** Stable pose — no idle drift (spec: torso/lower body remain stable). */
-  idleTick(_timeMs: number): void {}
+  /** Subtle cohesive breathing idle around the grounded kneeling base. */
+  idleTick(timeMs: number): void {
+    const breath = Math.sin(timeMs * 0.0022);
+    this.breathPhaseScaleY = 1 + breath * 0.0045;
+    this.breathPhaseScaleX = 1 - breath * 0.002;
+    this.bodyPivot.setScale(this.breathPhaseScaleX, this.breathPhaseScaleY);
+  }
 
   recoil(scene: Phaser.Scene): void {
     const baseX = this.root.x;
     scene.tweens.add({
       targets: this.root,
-      x: baseX - 7 * this.scaleFactor,
+      x: baseX - 6 * this.scaleFactor,
       duration: 60,
       yoyo: true,
       ease: "Quad.easeOut",
     });
   }
 
-  /** Current pose snapshot (for tests/debug). */
   poseSnapshot(): { aimDelta: number; wrist: Joint; releaseFactor: number } {
-    return { aimDelta: this.pose.aimDelta, wrist: { ...this.pose.wrist }, releaseFactor: this.pose.releaseFactor };
+    return {
+      aimDelta: this.pose.aimDelta,
+      wrist: { ...this.pose.hand },
+      releaseFactor: this.pose.releaseFactor,
+    };
   }
 
   destroy(): void {
