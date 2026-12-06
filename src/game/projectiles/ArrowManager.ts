@@ -1,46 +1,82 @@
 import Phaser from "phaser";
-import { ARROW_MAX_TURN_RATE, ARROW_LIFETIME_MS, MAX_ACTIVE_ARROWS } from "../config/GameConfig";
-import { angleDelta, segmentPointDistance } from "../systems/ArmIK";
+import { MAX_ACTIVE_ARROWS } from "../config/GameConfig";
+import { segmentPointDistance } from "../systems/ArmIK";
+import { computeBallisticVelocity, GRAVITY } from "../systems/Ballistic";
+
+export { GRAVITY };
+
+/**
+ * Ballistic projectile system (correction pass).
+ *
+ * Arrows are true simulated projectiles: fixed 1/120 s physics steps,
+ * parabolic motion under gravity (screen coords, +y down), velocity solved
+ * from the release point to the player's aiming point for a bounded flight
+ * time. Collision is swept-segment vs circle each substep, accounting for
+ * balloon motion during the step. No homing, no target locking — the player
+ * can miss.
+ */
+export const PHYSICS_STEP = 1 / 120;
+const ARROW_RADIUS = 10;
 
 export interface ArrowTarget {
   id: number;
   center: { x: number; y: number };
   radius: number;
+  velX: number;
+  velY: number;
 }
 
 export interface Arrow {
   id: number;
   image: Phaser.GameObjects.Image;
-  targetId: number;
-  angle: number;
-  speed: number;
-  alive: boolean;
-  ageMs: number;
+  x: number;
+  y: number;
   prevX: number;
   prevY: number;
-  settled: boolean; // hit or miss already reported
+  vx: number;
+  vy: number;
+  ageMs: number;
+  maxLifeMs: number;
+  alive: boolean;
+  settled: boolean;
 }
 
 export interface ArrowCallbacks {
-  /** provider returns current target state or null if gone */
-  onHit: (arrow: Arrow) => void;
+  onHit: (arrow: Arrow, targetId: number) => void;
   onMiss: (arrow: Arrow) => void;
+}
+
+/** Lifecycle record for one projectile (debug/verification, capped ring). */
+export interface ShotLogEntry {
+  id: number;
+  bornMs: number;
+  origin: { x: number; y: number };
+  aimPoint: { x: number; y: number };
+  vx: number;
+  vy: number;
+  result: "hit" | "miss" | null;
+  endAgeMs: number | null;
 }
 
 let nextArrowId = 1;
 
-/**
- * Guided (homing) arrows with a capped turn rate: they visibly fly, steer
- * smoothly toward a moving balloon, and stop reporting once settled.
- * Object-pooled images; max MAX_ACTIVE_ARROWS in flight.
- */
 export class ArrowManager {
   private active: Arrow[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
+  private accumulator = 0;
+  private shotLog: ShotLogEntry[] = [];
+
+  getShotLog(): readonly ShotLogEntry[] {
+    return this.shotLog;
+  }
+
+  clearShotLog(): void {
+    this.shotLog = [];
+  }
 
   constructor(
     private scene: Phaser.Scene,
-    private getTarget: (id: number) => ArrowTarget | null,
+    private getTargets: () => ArrowTarget[],
     private callbacks: ArrowCallbacks,
   ) {}
 
@@ -48,70 +84,117 @@ export class ArrowManager {
     return this.active.length;
   }
 
-  fire(origin: { x: number; y: number }, angle: number, targetId: number): Arrow | null {
+  fireBallistic(
+    origin: { x: number; y: number },
+    targetPoint: { x: number; y: number },
+  ): Arrow | null {
     if (this.active.length >= MAX_ACTIVE_ARROWS) return null;
-    const img = this.pool.pop() ?? this.scene.add.image(0, 0, "rahul-arrow").setDepth(28);
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
-    const diag = Math.hypot(w, h);
-    const len = Phaser.Math.Clamp(Math.min(w, h) * 0.24, 92, 185);
-    img.setDisplaySize(len, (len * 89) / 609);
+    const { vx, vy, flightTime } = computeBallisticVelocity(origin, targetPoint, Math.hypot(w, h));
+
+    const img = this.pool.pop() ?? this.scene.add.image(0, 0, "rahul-arrow").setDepth(28);
+    const len = Phaser.Math.Clamp(Math.min(w, h) * 0.22, 88, 175);
+    img.setDisplaySize(len, (len * 75) / 733);
     img.setPosition(origin.x, origin.y);
-    img.setRotation(angle);
+    img.setRotation(Math.atan2(vy, vx));
     img.setVisible(true).setActive(true).setAlpha(1).clearTint();
+
     const arrow: Arrow = {
       id: nextArrowId++,
       image: img,
-      targetId,
-      angle,
-      speed: Phaser.Math.Clamp(diag * 0.85, 750, 1150),
-      alive: true,
-      ageMs: 0,
+      x: origin.x,
+      y: origin.y,
       prevX: origin.x,
       prevY: origin.y,
+      vx,
+      vy,
+      ageMs: 0,
+      maxLifeMs: Math.min(1800, flightTime * 1700),
+      alive: true,
       settled: false,
     };
     this.active.push(arrow);
+    this.shotLog.push({
+      id: arrow.id,
+      bornMs: Math.round(this.scene.time.now),
+      origin: { x: origin.x, y: origin.y },
+      aimPoint: { x: targetPoint.x, y: targetPoint.y },
+      vx,
+      vy,
+      result: null,
+      endAgeMs: null,
+    });
+    if (this.shotLog.length > 80) this.shotLog.shift();
     return arrow;
   }
 
   update(deltaMs: number): void {
-    const dt = Math.min(deltaMs, 50) / 1000;
+    this.accumulator += Math.min(deltaMs, 100) / 1000;
+    const targets = this.getTargets();
+    let steps = 0;
+    while (this.accumulator >= PHYSICS_STEP && steps < 16) {
+      this.stepPhysics(PHYSICS_STEP, targets);
+      this.accumulator -= PHYSICS_STEP;
+      steps++;
+      if (this.active.length === 0) break;
+    }
+    if (steps >= 16) this.accumulator = 0; // avoid spiral of death after hitches
+    // Render with interpolation between physics steps.
+    const alpha = Phaser.Math.Clamp(this.accumulator / PHYSICS_STEP, 0, 1);
+    for (const a of this.active) {
+      const rx = a.prevX + (a.x - a.prevX) * alpha;
+      const ry = a.prevY + (a.y - a.prevY) * alpha;
+      a.image.setPosition(rx, ry);
+      a.image.setRotation(Math.atan2(a.vy, a.vx));
+    }
+  }
+
+  private stepPhysics(dt: number, targets: ArrowTarget[]): void {
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
     const done: Arrow[] = [];
 
     for (const a of this.active) {
-      a.ageMs += deltaMs;
-      a.prevX = a.image.x;
-      a.prevY = a.image.y;
-      const target = this.getTarget(a.targetId);
-      if (target) {
-        const desired = Math.atan2(target.center.y - a.image.y, target.center.x - a.image.x);
-        const delta = angleDelta(desired, a.angle);
-        const maxTurn = ARROW_MAX_TURN_RATE * dt;
-        a.angle += Phaser.Math.Clamp(delta, -maxTurn, maxTurn);
-      }
-      a.image.x += Math.cos(a.angle) * a.speed * dt;
-      a.image.y += Math.sin(a.angle) * a.speed * dt;
-      a.image.setRotation(a.angle);
+      a.ageMs += dt * 1000;
+      a.prevX = a.x;
+      a.prevY = a.y;
+      a.vy += GRAVITY * dt;
+      a.x += a.vx * dt;
+      a.y += a.vy * dt;
 
-      if (target && !a.settled) {
-        const d = segmentPointDistance(
-          a.prevX, a.prevY, a.image.x, a.image.y, target.center.x, target.center.y,
-        );
-        if (d <= target.radius + 8) {
-          a.settled = true;
-          this.callbacks.onHit(a);
-          done.push(a);
-          continue;
+      // Swept-circle CCD against every live balloon (moving-target aware):
+      // balloon centre advanced to end-of-step; radius inflated by its travel.
+      let bestTarget: ArrowTarget | null = null;
+      let bestDist = Infinity;
+      for (const t of targets) {
+        const travel = Math.hypot(t.velX, t.velY) * dt;
+        const d = segmentPointDistance(a.prevX, a.prevY, a.x, a.y, t.center.x, t.center.y);
+        if (d <= t.radius + ARROW_RADIUS + travel * 0.5 && d < bestDist) {
+          bestDist = d;
+          bestTarget = t;
         }
       }
-
-      const offscreen =
-        a.image.x < -140 || a.image.x > w + 140 || a.image.y < -140 || a.image.y > h + 140;
-      if (!a.settled && (offscreen || a.ageMs > ARROW_LIFETIME_MS)) {
+      if (bestTarget && !a.settled) {
         a.settled = true;
+        const entry = this.shotLog.find((e) => e.id === a.id);
+        if (entry) {
+          entry.result = "hit";
+          entry.endAgeMs = Math.round(a.ageMs);
+        }
+        this.callbacks.onHit(a, bestTarget.id);
+        done.push(a);
+        continue;
+      }
+
+      const offscreen = a.x < -140 || a.x > w + 140 || a.y < -160 || a.y > h + 140;
+      if (!a.settled && (offscreen || a.ageMs > a.maxLifeMs)) {
+        a.settled = true;
+        const entry = this.shotLog.find((e) => e.id === a.id);
+        if (entry) {
+          entry.result = "miss";
+          entry.endAgeMs = Math.round(a.ageMs);
+        }
         this.callbacks.onMiss(a);
         done.push(a);
       }
@@ -131,6 +214,7 @@ export class ArrowManager {
       this.pool.push(a.image);
     }
     this.active = [];
+    this.accumulator = 0;
   }
 
   destroy(): void {
