@@ -38,19 +38,25 @@ const pose = () =>
   });
 
 const clip = { x: 0, y: 280, width: 520, height: 420 };
+const bowClip = { x: 130, y: 320, width: 330, height: 360 };
 await page.mouse.move(850, 180);
 await page.waitForTimeout(700);
 await page.screenshot({ path: join(OUT, "rig-ready.png"), clip });
+await page.screenshot({ path: join(OUT, "rig-bowstring-ready.png"), clip: bowClip });
 const startPose = await pose();
 console.log("start pose:", JSON.stringify(startPose));
 
-// Controlled shot for DRAW / RELEASE captures (aim up-right).
+// Controlled shot: capture the 4-frame sequence (DRAW ~90ms, RELEASE ~200ms, RECOVER ~340ms).
 await page.mouse.click(850, 180);
-await page.waitForTimeout(150);
+await page.waitForTimeout(90);
 await page.screenshot({ path: join(OUT, "rig-draw.png"), clip });
-await page.waitForTimeout(140);
+await page.screenshot({ path: join(OUT, "rig-bowstring-draw.png"), clip: bowClip });
+await page.waitForTimeout(110);
 await page.screenshot({ path: join(OUT, "rig-release.png"), clip });
-await page.waitForTimeout(700);
+await page.screenshot({ path: join(OUT, "rig-bowstring-release.png"), clip: bowClip });
+await page.waitForTimeout(150);
+await page.screenshot({ path: join(OUT, "rig-recover.png"), clip });
+await page.waitForTimeout(600);
 
 // 100 consecutive shots at varied targets (up / mid / down within cone).
 const targets = [
@@ -72,6 +78,16 @@ await page.screenshot({ path: join(OUT, "rig-after100.png"), clip });
 
 // The animator pose is the authority (rig pose is continuously overwritten
 // by the rig-test pointer-follow aim). It must return exactly to reference.
+const shotLog = await page.evaluate(() => {
+  const scene = window.__mppGame?.scene?.getScene("Game");
+  return scene?.arrows?.getShotLog?.() ?? [];
+});
+console.log("last 5 projectiles:");
+for (const e of shotLog.slice(-5)) {
+  console.log(
+    `  #${e.id} born=${e.bornMs}ms origin=(${Math.round(e.origin.x)},${Math.round(e.origin.y)}) aim=(${Math.round(e.aimPoint.x)},${Math.round(e.aimPoint.y)}) v=(${Math.round(e.vx)},${Math.round(e.vy)}) result=${e.result} endAge=${e.endAgeMs}ms`,
+  );
+}
 const animPose = endPose?.animator?.pose;
 const exact =
   animPose &&
