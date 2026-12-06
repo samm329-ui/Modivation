@@ -1,9 +1,9 @@
 import Phaser from "phaser";
 import type { RahulRig } from "./RahulRig";
 import {
-  DRAW_WRIST_PULLED,
-  DRAW_WRIST_READY,
-  DRAW_WRIST_RELEASED,
+  DRAW_HAND_PULLED,
+  DRAW_HAND_READY,
+  DRAW_HAND_RELEASED,
 } from "./CharacterLayout";
 
 export type AnimatorState = "READY" | "DRAW" | "RELEASE" | "RECOVER";
@@ -37,7 +37,7 @@ export class RahulAnimator {
   state: AnimatorState = "READY";
   private queue: ShotRequest[] = [];
   private current: ShotRequest | null = null;
-  private pose: PoseState = { aim: 0, wx: DRAW_WRIST_READY.x, wy: DRAW_WRIST_READY.y, release: 0 };
+  private pose: PoseState = { aim: 0, wx: DRAW_HAND_READY.x, wy: DRAW_HAND_READY.y, release: 0 };
   onShootSound: (() => void) | null = null;
 
   constructor(
@@ -57,7 +57,7 @@ export class RahulAnimator {
   private applyNow(): void {
     this.rig.applyPose({
       aimDelta: this.pose.aim,
-      wrist: { x: this.pose.wx, y: this.pose.wy },
+      hand: { x: this.pose.wx, y: this.pose.wy },
       releaseFactor: this.pose.release,
     });
   }
@@ -79,8 +79,8 @@ export class RahulAnimator {
     this.scene.tweens.add({
       targets: this.pose,
       aim,
-      wx: DRAW_WRIST_PULLED.x,
-      wy: DRAW_WRIST_PULLED.y,
+      wx: DRAW_HAND_PULLED.x,
+      wy: DRAW_HAND_PULLED.y,
       release: 0,
       duration: 150,
       ease: "Sine.easeOut",
@@ -105,8 +105,9 @@ export class RahulAnimator {
 
     this.scene.tweens.add({
       targets: this.pose,
-      wx: DRAW_WRIST_RELEASED.x,
-      wy: DRAW_WRIST_RELEASED.y,
+      aim: aim + 0.045, // visible follow-through kick as the string snaps
+      wx: DRAW_HAND_RELEASED.x,
+      wy: DRAW_HAND_RELEASED.y,
       release: 1,
       duration: 70,
       ease: "Quad.easeOut",
@@ -120,8 +121,8 @@ export class RahulAnimator {
     this.scene.tweens.add({
       targets: this.pose,
       aim: 0,
-      wx: DRAW_WRIST_READY.x,
-      wy: DRAW_WRIST_READY.y,
+      wx: DRAW_HAND_READY.x,
+      wy: DRAW_HAND_READY.y,
       release: 0,
       duration: 180,
       ease: "Sine.easeInOut",
@@ -142,7 +143,7 @@ export class RahulAnimator {
     this.queue = [];
     this.current = null;
     this.state = "READY";
-    this.pose = { aim: 0, wx: DRAW_WRIST_READY.x, wy: DRAW_WRIST_READY.y, release: 0 };
+    this.pose = { aim: 0, wx: DRAW_HAND_READY.x, wy: DRAW_HAND_READY.y, release: 0 };
     this.rig.setNockedVisible(true);
     this.applyNow();
   }
