@@ -49,8 +49,12 @@ const balloonPos = () =>
     const bm = scene?.balloons;
     if (!bm) return null;
     const all = bm.all ?? [];
-    const live = all.filter((b) => !b.destroyed && !b.targeted);
-    return live.map((b) => ({ x: b.image.x, y: b.image.y - b.image.displayHeight * 0.14 }));
+    const live = all.filter((b) => !b.destroyed);
+    // Aim with lead: tap-anywhere ballistic shots must intercept moving targets.
+    return live.map((b) => ({
+      x: b.image.x + (b.velX ?? 0) * 0.45,
+      y: b.image.y - b.image.displayHeight * 0.14 + (b.velY ?? 0) * 0.45,
+    }));
   });
 
 const hudText = () => page.evaluate(() => document.getElementById("hud-score")?.textContent ?? "?");
@@ -66,6 +70,21 @@ await page.screenshot({ path: join(OUT, "02-countdown.png") });
 check("countdown shown", await page.locator("#screen-countdown").isVisible());
 await page.waitForTimeout(3600); // 3-2-1-GO (~3.2s)
 check("HUD visible in play", await page.locator("#hud").isVisible());
+
+// Tap-anywhere: firing into empty space must register a shot (and miss).
+{
+  const before = await page.evaluate(() => {
+    const s = window.__mppGame?.scene?.getScene("Game");
+    return s?.score?.stats?.shotsFired ?? -1;
+  });
+  await page.mouse.click(700, 320); // empty sky, no balloon required
+  await page.waitForTimeout(900);
+  const after = await page.evaluate(() => {
+    const s = window.__mppGame?.scene?.getScene("Game");
+    return s?.score?.stats?.shotsFired ?? -1;
+  });
+  check("tap empty space fires a shot (no balloon tap required)", after > before, `shots ${before} -> ${after}`);
+}
 
 // --- tap balloons repeatedly and watch score rise
 let score = 0;
@@ -118,10 +137,17 @@ await page.locator("#btn-resume").click();
 await page.waitForTimeout(400);
 check("resumed", await page.locator("#screen-pause").isHidden());
 
-// --- ticker text content after a fresh burst
-const pos2 = await balloonPos();
-if (pos2?.length) await page.mouse.click(pos2[0].x, pos2[0].y);
-await page.waitForTimeout(1100);
+// --- ticker text content after a fresh burst (ballistic: a few aimed taps may miss)
+let tickerVisibleNow = false;
+for (let attempt = 0; attempt < 8 && !tickerVisibleNow; attempt++) {
+  const pos2 = await balloonPos();
+  if (pos2?.length) await page.mouse.click(pos2[0].x, pos2[0].y);
+  await page.waitForTimeout(1000);
+  tickerVisibleNow = await page
+    .locator("#reveal-ticker.visible")
+    .isVisible()
+    .catch(() => false);
+}
 const tickerText = await page
   .locator("#reveal-ticker.visible")
   .textContent()
