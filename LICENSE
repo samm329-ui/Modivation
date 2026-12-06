@@ -24,13 +24,17 @@ SOFTWARE.
 
 ARTWORK & CHARACTER ASSETS
 
-The cartoon character artwork in `public/assets/` (the layered Rahul archer
-cutouts and the Modi-face balloon) was supplied to this project specifically
-for Modi Promise Pop. The MIT license above covers the source code and
-documentation. The artwork files themselves are provided for use within this
-project; please do not extract and redistribute them as a standalone asset
-pack. The original unedited source images are not part of this repository
-(see .gitignore and docs/CHARACTER_RIG.md).
+The cartoon character artwork in `public/assets/` (the unified Rahul archer
+character, arrow and fingers-overlay sprites, the Modi-face balloon and the
+backgrounds) was supplied to / derived for this project specifically for Modi
+Promise Pop. The MIT license above covers the source code and documentation.
+The artwork files themselves — including the original approved archer
+illustration reproduced in `docs/images/rahul-archer-pose.png` for
+documentation — are provided for use within this project; please do not
+extract and redistribute them as a standalone asset pack.
+
+Third-party libraries (Phaser, Vite, Vitest, TypeScript) are used under their
+own MIT licenses; see their respective license files in node_modules.
 
 The game is an unofficial political parody. It is not affiliated with, endorsed
 by, or connected to any political party, government body, or the public
