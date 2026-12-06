@@ -3,16 +3,10 @@ import type { SceneHooks } from "../GameBridge";
 import { sceneHandoff } from "../hooks";
 
 const RAHUL_ASSETS: Array<[string, string]> = [
-  // Reconstructed rig layers cut from the base illustration (assets/rahul2/).
-  ["rahul2-base-body", "assets/rahul2/base_body.png"],
-  ["rahul2-bow-upper", "assets/rahul2/bow_upper.png"],
-  ["rahul2-bow-forearm", "assets/rahul2/bow_forearm.png"],
-  ["rahul2-draw-upper", "assets/rahul2/draw_upper.png"],
-  ["rahul2-draw-forearm", "assets/rahul2/draw_forearm.png"],
-  ["rahul2-bow-limb", "assets/rahul2/bow_limb.png"],
-  ["rahul2-arrow-figure", "assets/rahul2/arrow_figure.png"],
-  // Flying projectile sprite (pack).
-  ["rahul-arrow", "assets/rahul/arrow_projectile.png"],
+  // Approach A unified character reconstructed from original 1313x1198 illustration.
+  ["rahul-character", "assets/rahul-unified/rahul_character.png"],
+  ["rahul-fingers-fg", "assets/rahul-unified/rahul_draw_fingers_fg.png"],
+  ["rahul-arrow", "assets/rahul-unified/rahul_arrow.png"],
 ];
 
 export const CRITICAL_TEXTURES = [
@@ -55,6 +49,21 @@ function generateFallbackBalloon(scene: Phaser.Scene): void {
   g.destroy();
 }
 
+/** Soft radial disc used as joint cover at rig pivots (seam wedge hiding). */
+function generateJointTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists("fx-joint")) return;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  const steps = 16;
+  for (let i = steps; i >= 1; i--) {
+    const r = (64 * i) / steps;
+    const a = 0.12 + 0.88 * Math.pow(1 - i / (steps + 0.5), 1.4);
+    g.fillStyle(0xffffff, Math.min(1, a));
+    g.fillCircle(64, 64, r);
+  }
+  g.generateTexture("fx-joint", 128, 128);
+  g.destroy();
+}
+
 export class BootScene extends Phaser.Scene {
   private hooks: SceneHooks | null = null;
   private failed: string[] = [];
@@ -75,6 +84,7 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     generateFallbackBalloon(this);
+    generateJointTexture(this);
 
     this.load.on("progress", (value: number) => {
       this.hooks?.onLoadProgress(Math.round(value * 100));
