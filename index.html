@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b2a5b" />
+    <meta
+      name="description"
+      content="Modi Promise Pop — a free, instantly playable browser arcade game. Tap the balloons, let Rahul shoot, and reveal documented political promises and current controversies as you play. Unofficial political parody."
+    />
+    <title>Modi Promise Pop — Political Satire Arcade Game</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='26' rx='20' ry='24' fill='%23f97316'/%3E%3Ccircle cx='25' cy='20' r='3' fill='%23fff'/%3E%3Ccircle cx='39' cy='20' r='3' fill='%23fff'/%3E%3Cpath d='M32 50 q-4 6 0 12' stroke='%23f97316' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Phaser canvas mounts here -->
+      <div id="game-root" aria-label="Game canvas"></div>
+
+      <!-- ============ TOP BAR (always available controls) ============ -->
+      <header id="topbar" class="hidden-screen">
+        <button id="btn-home-top" class="icon-btn" type="button" aria-label="Go to main menu" title="Main menu">⌂</button>
+        <div id="topbar-title">MODI PROMISE POP</div>
+        <div class="topbar-actions">
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="true" title="Sound (M)">🔊</button>
+          <button id="btn-pause" class="icon-btn hidden-screen" type="button" aria-label="Pause game" title="Pause (Space)">⏸</button>
+        </div>
+      </header>
+
+      <!-- ============ HUD ============ -->
+      <section id="hud" class="hidden-screen" aria-live="off">
+        <div class="hud-main panel">
+          <div class="hud-cell">
+            <span class="hud-label">🏆 Score</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+          <div class="hud-sep"></div>
+          <div class="hud-cell">
+            <span class="hud-label">🎯 Hits</span>
+            <span id="hud-hits" class="hud-value">0</span>
+          </div>
+          <div class="hud-sep"></div>
+          <div class="hud-cell">
+            <span class="hud-label">⦸ Misses</span>
+            <span id="hud-misses" class="hud-value">0</span>
+          </div>
+          <div class="hud-sep"></div>
+          <div class="hud-cell">
+            <span class="hud-label">🎈 Escaped</span>
+            <span id="hud-escaped" class="hud-value">0</span>
+          </div>
+        </div>
+        <div class="hud-row2 panel">
+          <div class="hud-timer">
+            <span aria-hidden="true">⏱</span>
+            <span id="hud-time">01:00</span>
+            <span class="hud-time-total">/ 01:00</span>
+          </div>
+          <div class="hud-progress" role="progressbar" aria-label="Time remaining" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60">
+            <div id="hud-progress-fill"></div>
+          </div>
+          <div class="hud-combo">
+            <span class="hud-label">Combo</span>
+            <span id="hud-combo">×1</span>
+          </div>
+        </div>
+        <div id="hud-accuracy" class="hud-accuracy">Shot Accuracy 0% · Shots 0</div>
+        <!-- Correction pass: compact one/two-line reveal ticker. Text only —
+             no panel, no card, pointer-events:none, ~3s fade. -->
+        <div id="reveal-ticker" class="hidden-screen" aria-live="polite">
+          <span id="ticker-kicker">PROMISE REVEALED</span>
+          <span id="ticker-text"></span>
+        </div>
+      </section>
+
+      <!-- Combo flash -->
+      <div id="combo-flash" class="hidden-screen" aria-hidden="true">×2 COMBO</div>
+
+      <!-- ============ LOADING ============ -->
+      <section id="screen-loading" class="overlay center-overlay">
+        <div class="loading-card panel">
+          <div class="game-logo-small">MODI <span>PROMISE</span> POP</div>
+          <p id="loading-text">Loading balloons…</p>
+          <div class="loading-bar"><div id="loading-fill"></div></div>
+          <p id="loading-error" class="error-text hidden-screen"></p>
+          <button id="btn-loading-retry" class="btn btn-secondary hidden-screen" type="button">Retry loading</button>
+          <p class="disclaimer">Unofficial political parody game. Not affiliated with any political party or public figure.</p>
+        </div>
+      </section>
+
+      <!-- ============ HOME ============ -->
+      <section id="screen-home" class="overlay home-overlay hidden-screen">
+        <div class="home-top">
+          <h1 class="game-logo">MODI <span>PROMISE</span> POP&nbsp;🎈</h1>
+          <p class="tagline">BURST THE BALLOONS. REVEAL THE PROMISES.</p>
+          <p class="home-instruction">Tap the balloons. Rahul will do the rest!</p>
+        </div>
+        <div class="home-panel panel">
+          <div class="difficulty-label" id="difficulty-label">Difficulty</div>
+          <div class="difficulty-row" role="radiogroup" aria-labelledby="difficulty-label">
+            <button type="button" class="diff-btn" data-difficulty="easy" role="radio" aria-checked="false">
+              <strong>Easy</strong><span class="diff-mult">1×</span><small>Relaxed</small>
+            </button>
+            <button type="button" class="diff-btn selected" data-difficulty="normal" role="radio" aria-checked="true">
+              <strong>Normal</strong><span class="diff-mult">2×</span><small>Balanced</small>
+            </button>
+            <button type="button" class="diff-btn" data-difficulty="hard" role="radio" aria-checked="false">
+              <strong>Hard</strong><span class="diff-mult">3×</span><small>Intense</small>
+            </button>
+          </div>
+          <button id="btn-start" class="btn btn-primary btn-big" type="button">▶ START GAME</button>
+          <p class="home-meta">60 seconds · No sign-up · Works on phone &amp; desktop</p>
+          <div class="home-links">
+            <button id="btn-howto" class="btn btn-ghost" type="button">How to play</button>
+            <button id="btn-stats-home" class="btn btn-ghost" type="button">My statistics</button>
+            <button id="btn-about" class="btn btn-ghost" type="button">About &amp; sources</button>
+          </div>
+          <div id="home-best" class="home-best">Personal best: 0</div>
+          <p class="disclaimer">
+            Unofficial political satire. Balloons reveal documented public commitments and current controversies —
+            tap a reveal for its sources. Not affiliated with any party or public figure.
+          </p>
+        </div>
+      </section>
+
+      <!-- ============ COUNTDOWN ============ -->
+      <section id="screen-countdown" class="overlay center-overlay pointer-none hidden-screen" aria-live="assertive">
+        <div id="countdown-text">GET READY!</div>
+      </section>
+
+      <!-- ============ PAUSE ============ -->
+      <section id="screen-pause" class="overlay center-overlay hidden-screen" role="dialog" aria-label="Game paused">
+        <div class="dialog-card panel">
+          <h2>⏸ GAME PAUSED</h2>
+          <p id="pause-remaining" class="pause-remaining">00:32 remaining</p>
+          <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+          <button id="btn-restart-pause" class="btn btn-secondary" type="button">Restart game</button>
+          <button id="btn-home-pause" class="btn btn-ghost" type="button">Main menu</button>
+          <p id="pause-confirm" class="confirm-text hidden-screen">Restart and lose this run's progress?
+            <span>
+              <button id="btn-restart-confirm" class="btn btn-danger btn-small" type="button">Yes, restart</button>
+              <button id="btn-restart-cancel" class="btn btn-ghost btn-small" type="button">Keep playing</button>
+            </span>
+          </p>
+        </div>
+      </section>
+
+      <!-- ============ GAME OVER ============ -->
+      <section id="screen-gameover" class="overlay center-overlay hidden-screen" role="dialog" aria-label="Game over results">
+        <div class="dialog-card panel results-card">
+          <h2 class="results-title">⏰ TIME'S UP!</h2>
+          <p id="results-newbest" class="new-best hidden-screen">★ NEW PERSONAL BEST! ★</p>
+          <div class="results-score-label">TOTAL SCORE</div>
+          <div id="results-score" class="results-score">0</div>
+          <div class="results-grid">
+            <div><span class="r-label">Successful hits</span><strong id="results-hits">0</strong></div>
+            <div><span class="r-label">Missed shots</span><strong id="results-misses">0</strong></div>
+            <div><span class="r-label">Escaped balloons</span><strong id="results-escaped">0</strong></div>
+            <div><span class="r-label">Accuracy</span><strong id="results-accuracy">0%</strong></div>
+            <div><span class="r-label">Promises revealed</span><strong id="results-promises">0</strong></div>
+            <div><span class="r-label">Controversies revealed</span><strong id="results-controversies">0</strong></div>
+            <div><span class="r-label">Highest combo</span><strong id="results-combo">×1</strong></div>
+            <div><span class="r-label">Best score</span><strong id="results-best">0</strong></div>
+          </div>
+          <div class="results-rating">
+            <span class="r-label">Performance rating</span>
+            <strong id="results-rating">BALLOON HUNTER</strong>
+          </div>
+          <button id="btn-again" class="btn btn-primary btn-big" type="button">↻ PLAY AGAIN</button>
+          <button id="btn-share" class="btn btn-secondary" type="button">⤴ Share your score</button>
+          <p id="share-feedback" class="share-feedback" role="status"></p>
+          <button id="btn-home-results" class="btn btn-ghost" type="button">Main menu</button>
+        </div>
+      </section>
+
+      <!-- ============ REVEAL (correction pass) ============
+     The large toast panel and detail sheet were removed entirely.
+     Reveals now appear only as the compact text ticker inside the HUD,
+     and full sourced explanations live on the About & Sources screen. -->
+
+<!-- ============ HOW TO PLAY ============ -->
+      <section id="screen-howto" class="overlay center-overlay hidden-screen" role="dialog" aria-label="How to play">
+        <div class="dialog-card panel">
+          <h2>How to play</h2>
+          <ol class="howto-list">
+            <li><strong>🎈 Tap a balloon</strong><br />Rahul automatically aims and shoots an arrow. No manual aiming needed.</li>
+            <li><strong>💥 Burst the balloons</strong><br />Every successful hit reveals a documented political commitment or a clearly-labelled current controversy. A short text ticker shows what was revealed — full sources are on the About &amp; Sources screen.</li>
+            <li><strong>🔥 Build combos</strong><br />3 hits in a row = ×2, 6 = ×3, 10 = ×5. A miss or 2.5s without a hit resets the combo. Escaped balloons are counted separately.</li>
+            <li><strong>⏱ Beat the clock</strong><br />Score as many points as possible in 60 seconds. Balloons get faster as time runs out.</li>
+          </ol>
+          <p class="sheet-small">Desktop keys: <kbd>Space</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> mute · <kbd>Esc</kbd> menu.</p>
+          <button id="btn-howto-close" class="btn btn-primary" type="button">Let's play</button>
+        </div>
+      </section>
+
+      <!-- ============ STATISTICS ============ -->
+      <section id="screen-stats" class="overlay center-overlay hidden-screen" role="dialog" aria-label="Your statistics">
+        <div class="dialog-card panel">
+          <h2>My statistics <span class="sheet-small">(this device only)</span></h2>
+          <div class="results-grid">
+            <div><span class="r-label">Best score</span><strong id="stats-best">0</strong></div>
+            <div><span class="r-label">Best accuracy</span><strong id="stats-accuracy">0%</strong></div>
+            <div><span class="r-label">Highest combo</span><strong id="stats-combo">×1</strong></div>
+            <div><span class="r-label">Games played</span><strong id="stats-games">0</strong></div>
+            <div><span class="r-label">Total hits</span><strong id="stats-hits">0</strong></div>
+            <div><span class="r-label">Total misses</span><strong id="stats-misses">0</strong></div>
+            <div><span class="r-label">Total escaped</span><strong id="stats-escaped">0</strong></div>
+            <div><span class="r-label">Favourite difficulty</span><strong id="stats-diff">Normal</strong></div>
+          </div>
+          <p class="sheet-small">Stored locally in your browser (LocalStorage). No account, no tracking, nothing leaves this device.</p>
+          <button id="btn-stats-close" class="btn btn-primary" type="button">Close</button>
+        </div>
+      </section>
+
+      <!-- ============ ABOUT & SOURCES ============ -->
+      <section id="screen-about" class="overlay center-overlay hidden-screen" role="dialog" aria-label="About and sources">
+        <div class="dialog-card panel about-card">
+          <h2>About &amp; sources</h2>
+          <p><strong>Modi Promise Pop</strong> is an unofficial political-satire arcade game made for humour and civic
+          engagement. It is <strong>not affiliated with, endorsed by, or connected to</strong> any political party,
+          government body, or the public figures depicted.</p>
+          <p>The game comments only on <strong>public political commitments, slogans, schemes and documented public
+          controversies</strong> made in a public capacity. It makes <strong>no comment on anyone's personal or
+          private life</strong>, and it is not intended to defame any person. Balloon-popping here is cartoon
+          slapstick — entirely fictional, with no real-world harm implied or encouraged.</p>
+          <h3>How the reveals work</h3>
+          <ul>
+            <li><strong>Commitments</strong> (manifesto pledges and campaign announcements) are kept strictly separate from <strong>current controversies</strong> (ongoing disputes, labelled as such).</li>
+            <li>Every card carries its original source, date, delivery-status assessment and a “last verified” date. Only editor-verified cards are published; unverified or expired items are withheld.</li>
+            <li>Statuses distinguish <em>unfulfilled</em>, <em>partially delivered</em>, <em>in progress</em>, <em>disputed</em> and <em>implemented</em>. A slogan or scheme is never automatically labelled a broken promise.</li>
+            <li>Assessments summarise publicly available evidence (manifesto texts, Pras Legislative Research, court and government records, reputable reporting such as the BBC's manifesto report card). Where assessments differ, both the government's position and critical assessments are shown.</li>
+          </ul>
+          <h3>Spot an error?</h3>
+          <p>Political delivery can be disputed and facts change. If you believe a card is wrong or outdated, please open an issue or discussion on the project's GitHub repository (<code>samm329-ui/Modivation</code>) with a source link — corrections are welcome and cards are re-verified before republication.</p>
+          <h3>Privacy</h3>
+          <p>No accounts, no tracking, no analytics. Only your best score, lifetime statistics and sound preference are stored in this browser's LocalStorage.</p>
+          <p class="sheet-small">Developer tools: character rig test at <code>?rigtest=1</code>.</p>
+          <button id="btn-about-close" class="btn btn-primary" type="button">Close</button>
+        </div>
+      </section>
+
+            <!-- Developer debug overlay (toggle with ` key or ?debug=1; never shown in normal play) -->
+      <pre id="debug-overlay" class="hidden-screen" aria-hidden="true"></pre>
+
+<!-- Rig-test hint -->
+      <div id="rigtest-hint" class="hidden-screen">RIG TEST — move the pointer to aim, click or press Space to shoot · <a href="./">exit</a></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
