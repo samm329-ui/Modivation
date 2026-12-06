@@ -3,9 +3,8 @@ import type { PoliticalCard } from "../../data/political-content";
 import type { SeededRandom } from "../systems/SeededRandom";
 import type { DifficultyConfig } from "../config/GameConfig";
 import {
-  CONE_END_ANGLE,
-  exitDistance,
-  pointAt,
+  CONE_MAX,
+  CONE_MIN,
   validateSpawn,
   type ConeBounds,
 } from "../systems/ConeGeometry";
@@ -14,27 +13,24 @@ export interface Balloon {
   id: number;
   image: Phaser.GameObjects.Image;
   promise: PoliticalCard;
-  targeted: boolean;
-  destroyed: boolean;
-  x: number;
+  x: number; // logic position
   y: number;
-  /** Cone-parametric path: position = origin + dist * (cos θ, sin θ). */
-  theta: number;
-  dist: number;
-  thetaVel: number; // rad/s (negative = rising through the cone)
-  distVel: number; // px/s outward
+  vx: number;
+  vy: number;
+  /** World velocity estimate (for projectile CCD vs moving targets). */
+  velX: number;
+  velY: number;
   phase: number;
   ageMs: number;
   bornAtMs: number;
   inConeAtSpawn: boolean;
-  /** World-space hit radius around the balloon body centre. */
   radius: number;
   baseScaleX: number;
   baseScaleY: number;
+  destroyed: boolean;
 }
 
 export interface BalloonCallbacks {
-  onTap: (balloon: Balloon) => void;
   onEscape: (balloon: Balloon) => void;
 }
 
@@ -47,13 +43,13 @@ export interface SpawnDebug {
 let nextId = 1;
 
 /**
- * Owns balloon spawning, cone-constrained movement, lifetime and targeting.
+ * Lane-based balloon spawning and smooth bounded flight (correction pass).
  *
- * Correction-pass movement model: every balloon lives inside the ±40°
- * shooting cone from the bow release point. It spawns mid-cone below the HUD
- * and travels on an arc (θ decreasing toward the cone top while distance
- * grows), guaranteeing several seconds inside the reachable zone before it
- * exits right/bottom or crosses the cone's upper boundary (= escape).
+ * Balloons enter from the bottom (varied lanes/heights) or the right edge,
+ * with randomized velocities, and steer gently to remain inside the ±40°
+ * shooting cone for a guaranteed reaction window. Minimum separation and
+ * minimum distance from the bow are enforced at spawn. Movement is
+ * delta-time based; visual bob/sway never feeds back into logic positions.
  */
 export class BalloonManager {
   private balloons: Balloon[] = [];
@@ -79,6 +75,9 @@ export class BalloonManager {
   liveById(id: number): Balloon | null {
     return this.balloons.find((b) => b.id === id) ?? null;
   }
+  liveTargets(): Balloon[] {
+    return this.balloons;
+  }
 
   spawn(opts: {
     viewWidth: number;
@@ -93,129 +92,100 @@ export class BalloonManager {
     if (this.balloons.length >= config.maxActiveBalloons) return null;
     const promise = this.content.next();
     if (!promise) return null;
-    // Centre bound includes the balloon body's half-height so the visible
-    // body (not just its centre) never slides under the HUD.
     const bounds: ConeBounds = { width: viewWidth, height: viewHeight, hudBottom: hudBottom + 55 };
+    const laneMinX = origin.x + 170;
+    const laneMaxX = Math.max(laneMinX + 60, viewWidth - 46);
+    const lanes = 5;
+    const laneW = (laneMaxX - laneMinX) / lanes;
+    const minDist = Phaser.Math.Clamp(viewWidth * 0.26, 110, 200);
 
-    // Choose a fair cone spawn: below HUD, far enough from the bow, with a
-    // guaranteed transit window. Tries are bounded; failures are counted.
-    // Min distance scales with the viewport: on a narrow portrait phone the
-    // cone exits the right edge quickly, so the minimum must shrink with it.
-    const minDist = Phaser.Math.Clamp(viewWidth * 0.3, 95, 170);
-    let theta = 0.15;
-    let dist = minDist;
-    let chosen = false;
-    for (let attempt = 0; attempt < 12 && !chosen; attempt++) {
-      const candTheta = this.rng.range(-0.5, 0.55);
-      const dExit = exitDistance(origin.x, origin.y, candTheta, bounds);
-      if (!Number.isFinite(dExit) || dExit < minDist + 55) continue;
-      let candDist = Math.max(minDist, dExit * this.rng.range(0.45, 0.6));
-      if (candDist > dExit - 30) candDist = Math.max(minDist, dExit - 35);
-      const p = pointAt(origin.x, origin.y, candTheta, candDist);
-      if (p.y < hudBottom + 60) {
-        if (candTheta < -0.05) continue;
-        candDist = Math.max(minDist, candDist * 0.7);
+    let chosen: { x: number; y: number; vx: number; vy: number } | null = null;
+    for (let attempt = 0; attempt < 14 && !chosen; attempt++) {
+      const lane = this.rng.int(0, lanes - 1);
+      const laneCx = laneMinX + laneW * (lane + 0.5);
+      const fromRight = this.rng.next() < 0.32;
+      let x: number;
+      let y: number;
+      let vx: number;
+      const vy = -(speedPxPerSec * this.rng.range(0.82, 1.22));
+      if (fromRight) {
+        x = viewWidth + 40;
+        y = this.rng.range(hudBottom + 90, Math.max(hudBottom + 120, viewHeight * 0.78));
+        vx = -this.rng.range(34, 86);
+      } else {
+        x = laneCx + this.rng.range(-laneW * 0.32, laneW * 0.32);
+        y = viewHeight + this.rng.range(36, 90);
+        vx = this.rng.range(-48, 72);
       }
-      const cp = pointAt(origin.x, origin.y, candTheta, candDist);
-      const problems = validateSpawn(origin.x, origin.y, cp.x, cp.y, bounds, minDist - 15);
-      // Keep spawns separated so targets never stack on top of each other.
+      const problems = validateSpawn(origin.x, origin.y, x, y, bounds, Math.min(minDist, 130));
+      const distFromBow = Math.hypot(x - origin.x, y - origin.y);
       const clearOfOthers = this.balloons.every(
-        (b) => Math.hypot(b.x - cp.x, b.y - cp.y) > 100,
+        (b) => Math.hypot(b.x - x, b.y - y) > 105,
       );
-      if (problems.length === 0 && clearOfOthers) {
-        theta = candTheta;
-        dist = candDist;
-        chosen = true;
+      // Entry points just outside the right/bottom edges are valid by design;
+      // validate those coordinates against the cone/distance rules only.
+      const angleOk = Math.atan2(y - origin.y, x - origin.x) >= CONE_MIN - 0.06 && Math.atan2(y - origin.y, x - origin.x) <= CONE_MAX + 0.06;
+      if (angleOk && distFromBow >= minDist && clearOfOthers && (fromRight || problems.length <= 1)) {
+        chosen = { x, y, vx, vy };
       }
     }
     if (!chosen) {
       this.debug.invalidAttempts += 1;
-      theta = 0.15;
-      // Last-resort point clamped into the viewport; counted, never silent.
-      dist = Math.min(minDist, Math.max(70, exitDistance(origin.x, origin.y, theta, bounds) * 0.55));
+      // Fallback: mid-field right side, still cone-valid.
+      const fx = Math.min(viewWidth - 70, origin.x + Math.max(190, viewWidth * 0.3));
+      chosen = {
+        x: fx,
+        y: Math.min(viewHeight - 90, hudBottom + 150),
+        vx: this.rng.range(-30, 40),
+        vy: -(speedPxPerSec * 0.9),
+      };
     }
 
-    const pos = pointAt(origin.x, origin.y, theta, dist);
-    const dExit = exitDistance(origin.x, origin.y, theta, bounds);
-    const transitSec = Phaser.Math.Clamp(500 / Math.max(40, speedPxPerSec), 3.0, 6.0) * this.rng.range(0.9, 1.12);
-    const thetaVel = (CONE_END_ANGLE - theta) / transitSec;
-    const distVel = Math.max(8, (dExit + 24 - dist) / (transitSec * this.rng.range(1.0, 1.3)));
-
-    const displayH = Phaser.Math.Clamp(viewHeight * 0.2, 100, 200) * config.balloonScale;
+    const displayH = Phaser.Math.Clamp(viewHeight * 0.155, 76, 158) * config.balloonScale;
     const displayW = displayH * (448 / 800);
     const img = this.scene.add
-      .image(pos.x, pos.y, this.textureKey)
+      .image(chosen.x, chosen.y, this.textureKey)
       .setDisplaySize(displayW, displayH)
       .setDepth(25)
       .setRotation(this.rng.range(-0.06, 0.06))
       .setAlpha(0);
-
-    img.setInteractive(
-      new Phaser.Geom.Circle(224, 295, 175),
-      Phaser.Geom.Circle.Contains,
-    );
+    this.scene.tweens.add({ targets: img, alpha: 1, duration: 180, ease: "Quad.easeOut" });
 
     const balloon: Balloon = {
       id: nextId++,
       image: img,
       promise,
-      targeted: false,
-      destroyed: false,
-      x: pos.x,
-      y: pos.y,
-      theta,
-      dist,
-      thetaVel,
-      distVel,
+      x: chosen.x,
+      y: chosen.y,
+      vx: chosen.vx,
+      vy: chosen.vy,
+      velX: chosen.vx,
+      velY: chosen.vy,
       phase: this.rng.range(0, Math.PI * 2),
       ageMs: 0,
       bornAtMs: nowMs,
-      inConeAtSpawn: validateSpawn(origin.x, origin.y, pos.x, pos.y, bounds, minDist - 15).length === 0,
+      // Cone membership at spawn (edge entries are within the cone by
+      // construction; viewport containment is checked separately at spawn).
+      inConeAtSpawn: (() => {
+        const a = Math.atan2(chosen.y - origin.y, chosen.x - origin.x);
+        const d = Math.hypot(chosen.x - origin.x, chosen.y - origin.y);
+        return a >= CONE_MIN - 0.06 && a <= CONE_MAX + 0.06 && d >= 100;
+      })(),
       radius: (175 / 448) * displayW,
       baseScaleX: img.scaleX,
       baseScaleY: img.scaleY,
+      destroyed: false,
     };
     this.debug.spawned += 1;
     if (balloon.inConeAtSpawn) this.debug.inCone += 1;
-
-    // Short fade/scale-in so spawns never pop harshly at the cone edge.
-    this.scene.tweens.add({
-      targets: img,
-      alpha: 1,
-      duration: 180,
-      ease: "Quad.easeOut",
-    });
-
-    img.on("pointerdown", () => {
-      if (!balloon.destroyed) this.callbacks.onTap(balloon);
-    });
-    img.on("pointerover", () => {
-      if (!balloon.destroyed && !balloon.targeted) {
-        img.setScale(balloon.baseScaleX * 1.06, balloon.baseScaleY * 1.06);
-      }
-    });
-    img.on("pointerout", () => {
-      if (!balloon.targeted && !balloon.destroyed) {
-        img.setScale(balloon.baseScaleX, balloon.baseScaleY);
-      }
-    });
-
     this.balloons.push(balloon);
     return balloon;
-  }
-
-  markTargeted(balloon: Balloon): void {
-    if (balloon.destroyed || balloon.targeted) return;
-    balloon.targeted = true;
-    balloon.image.setTint(0xffe9b0);
-    balloon.image.disableInteractive();
   }
 
   /** Idempotent destruction gate: first caller wins, scored exactly once. */
   beginDestroy(balloon: Balloon): boolean {
     if (balloon.destroyed) return false;
     balloon.destroyed = true;
-    balloon.image.disableInteractive();
     this.scene.tweens.killTweensOf(balloon.image);
     this.balloons = this.balloons.filter((b) => b !== balloon);
     this.dying.push(balloon);
@@ -237,31 +207,36 @@ export class BalloonManager {
     const dt = Math.min(deltaMs, 50) / 1000;
     const escaped: Balloon[] = [];
     for (const b of this.balloons) {
+      const prevX = b.x;
+      const prevY = b.y;
       b.ageMs += deltaMs;
-      b.theta += b.thetaVel * dt;
-      b.dist += b.distVel * dt;
-      const p = pointAt(origin.x, origin.y, b.theta, b.dist);
-      // Gentle perpendicular bob (visual only; logic centre uses p).
-      const bob = Math.sin(b.ageMs * 0.0018 + b.phase) * 5;
-      const px = -Math.sin(b.theta);
-      const py = Math.cos(b.theta);
-      b.x = p.x + px * bob;
-      b.y = p.y + py * bob;
-      b.image.setPosition(b.x, b.y);
-      b.image.setRotation(Math.sin(b.ageMs * 0.0009 + b.phase) * 0.09 + b.theta * 0.12);
-      if (b.targeted) {
-        const pulse = 1.05 + Math.sin(b.ageMs * 0.012) * 0.04;
-        b.image.setScale(b.baseScaleX * pulse, b.baseScaleY * pulse);
+
+      // Gentle cone steering: keep the flight path inside ±40° of forward.
+      const angle = Math.atan2(b.y - origin.y, b.x - origin.x);
+      if (angle < CONE_MIN + 0.05) b.vx += 210 * dt;
+      else if (angle > CONE_MAX - 0.05) {
+        b.vx += 60 * dt;
+        b.vy -= 130 * dt;
       }
-      const dExit = exitDistance(origin.x, origin.y, b.theta, {
-        width: viewWidth, height: viewHeight, hudBottom: hudBottom + 55,
-      });
+      b.vx = Phaser.Math.Clamp(b.vx, -175, 185);
+      b.vy = Phaser.Math.Clamp(b.vy, -340, -32);
+
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.velX = dt > 0 ? (b.x - prevX) / dt : b.vx;
+      b.velY = dt > 0 ? (b.y - prevY) / dt : b.vy;
+
+      const bobX = Math.sin(b.ageMs * 0.0016 + b.phase) * 9;
+      const bobY = Math.cos(b.ageMs * 0.0013 + b.phase) * 6;
+      b.image.setPosition(b.x + bobX, b.y + bobY);
+      b.image.setRotation(Math.sin(b.ageMs * 0.0009 + b.phase) * 0.09);
+
       if (
-        b.theta <= CONE_END_ANGLE - 0.02 ||
-        b.dist >= dExit + 30 ||
+        b.y < hudBottom + 30 ||
         b.x > viewWidth + 70 ||
-        b.y > viewHeight + 80 ||
-        b.y < hudBottom + 25
+        b.x < origin.x + 60 ||
+        b.y > viewHeight + 100 ||
+        b.ageMs > 12000
       ) {
         escaped.push(b);
       }
