@@ -1,0 +1,89 @@
+{
+  "source": {
+    "file": "Images/Rahul Gandhi in Archer Pose.png",
+    "sha256": "37eaca29abcb5b110f1b07a3e91ac12725cd4bd684859bb34b59b9ed44f4a1fe",
+    "width": 1313,
+    "height": 1198
+  },
+  "architecture": "approach_a_unified_character",
+  "canvas": {
+    "width": 1313,
+    "height": 1198
+  },
+  "assets": {
+    "character": {
+      "file": "rahul_character.png",
+      "size": [
+        1313,
+        1198
+      ],
+      "nontransparent_bbox": [
+        113,
+        0,
+        1068,
+        1197
+      ],
+      "notes": "Approved original illustration with checkerboard, baked-in bowstring, and baked-in arrow removed and occluded crossings reconstructed."
+    },
+    "arrow": {
+      "file": "rahul_arrow.png",
+      "size": [
+        733,
+        75
+      ],
+      "nock_px": [
+        7,
+        37.0
+      ],
+      "native_angle_deg": -3.234,
+      "notes": "Authoritative single arrow extracted from original illustration and straightened to 0 deg."
+    },
+    "draw_fingers_fg": {
+      "file": "rahul_draw_fingers_fg.png",
+      "size": [
+        53,
+        55
+      ],
+      "canvas_offset": [
+        488,
+        390
+      ],
+      "notes": "Foreground pinching thumb & fingers rendered in front of nocked arrow and bowstring."
+    }
+  },
+  "anchors_design_px": {
+    "bow_tip_top": [
+      814,
+      78
+    ],
+    "bow_tip_bottom": [
+      832,
+      880
+    ],
+    "bow_grip": [
+      988,
+      444
+    ],
+    "bow_arrow_rest": [
+      996,
+      389
+    ],
+    "draw_pinch_ready": [
+      526,
+      415.6
+    ],
+    "draw_pinch_pulled": [
+      512,
+      416.4
+    ],
+    "string_rest_center": [
+      823,
+      479
+    ],
+    "base_foot_anchor": [
+      550,
+      1190
+    ],
+    "arrow_angle_rad": -0.05644
+  }
+}
