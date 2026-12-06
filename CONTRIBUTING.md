@@ -35,14 +35,26 @@ npm run preview    # terminal 1, port 4173
 npm run test:e2e   # terminal 2
 ```
 
+Rig capture/verification harnesses (need the preview running):
+`scripts/rig-stability.mjs` (100-shot stability + shot log),
+`scripts/aim-check.mjs` (aim extremes + DRAW/RELEASE frames),
+`scripts/_verify_hands.mjs` (draw-hand pose checks).
+
+CI (`.github/workflows/ci.yml`) runs type-check, tests and the production
+build on every push/PR to `main` — keep them green.
+
 ## Pull requests
 
 - Keep PRs focused; describe what changed and how you verified it.
 - Update docs when behaviour, balance, content, or architecture changes
   (esp. `docs/GAME_DESIGN.md`, `docs/POLITICAL_CONTENT_POLICY.md`,
-  `docs/IMPLEMENTATION_REPORT.md`).
+  `docs/IMPLEMENTATION_REPORT.md`, and `CHANGELOG.md` under `[Unreleased]`).
 - For artwork changes, preserve the original proportions — do not stretch
-  parts non-uniformly. See `docs/CHARACTER_RIG.md`.
+  parts non-uniformly. The runtime character is the unified 1313×1198
+  illustration (`public/assets/rahul-unified/`, anchors in its
+  `manifest.json`); see `docs/CHARACTER_RIG.md` and
+  `docs/ASSET_AND_RIG_AUDIT.md`. Shooting physics lives in
+  `src/game/systems/Ballistic.ts` — pure, Phaser-free and unit tested.
 
 ## Reporting content errors
 
