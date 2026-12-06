@@ -17,6 +17,7 @@ import { RahulRig } from "../character/RahulRig";
 import { RahulAnimator } from "../character/RahulAnimator";
 import { BalloonManager, type Balloon } from "../balloons/BalloonManager";
 import { ArrowManager, type Arrow } from "../projectiles/ArrowManager";
+import { CONE_MAX, CONE_MIN } from "../systems/ConeGeometry";
 import { Effects, ensureEffectTextures } from "../effects/Effects";
 import { sceneHandoff } from "../hooks";
 
@@ -95,14 +96,13 @@ export class GameScene extends Phaser.Scene {
 
     this.content = new PoliticalContentManager(this.rng.fork(), todayIsoLocal());
     this.balloons = new BalloonManager(this, this.rng.fork(), this.content, {
-      onTap: (b) => this.handleBalloonTap(b),
       onEscape: (b) => this.handleEscape(b),
     });
     this.arrows = new ArrowManager(
       this,
-      (id) => this.arrowTarget(id),
+      () => this.arrowTargets(),
       {
-        onHit: (a) => this.handleArrowHit(a),
+        onHit: (a, targetId) => this.handleArrowHit(a, targetId),
         onMiss: (a) => this.handleArrowMiss(a),
       },
     );
@@ -123,7 +123,14 @@ export class GameScene extends Phaser.Scene {
       this.rig?.destroy();
     });
 
-    if (this.rigTest) this.setupRigTest();
+    if (this.rigTest) {
+      this.setupRigTest();
+    } else {
+      // Tap-anywhere shooting on the canvas (DOM HUD controls sit above it).
+      this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        this.tryShootAt(pointer.x, pointer.y);
+      });
+    }
     this.applyAimReady();
     this.hooks?.onReady?.();
     this.hooks?.onStateChange(this.machine.state);
@@ -310,28 +317,36 @@ export class GameScene extends Phaser.Scene {
   }
 
   // --------------------------------------------------------------- gameplay
-  private handleBalloonTap(balloon: Balloon): void {
+  /**
+   * Tap-anywhere shooting: any pointerdown in the gameplay area fires a
+   * ballistic arrow toward the tap point (clamped into the ±40° cone).
+   * No balloon needs to be tapped; hits are decided by real trajectory
+   * collision, so misses are possible. HUD taps never reach the canvas
+   * (DOM controls sit above it) and the HUD strip is excluded explicitly.
+   */
+  private tryShootAt(x: number, y: number): void {
     if (!this.machine.isPlaying || this.destroyed) return;
-    if (balloon.destroyed || balloon.targeted) return;
+    if (y < this.hudBottomPx()) return;
     const inFlight = this.arrows.activeCount + this.animator.queuedCount;
     if (inFlight >= MAX_ACTIVE_ARROWS) return;
-    this.balloons.markTargeted(balloon);
-    const accepted = this.animator.requestShot({
-      getTarget: () => {
-        const live = this.balloons.liveById(balloon.id);
-        return live ? this.balloons.bodyCenter(live) : { x: balloon.x, y: balloon.y };
-      },
-      onRelease: (origin, angle) => {
+    const grip = this.rig.getBowGripWorld();
+    const dx = x - grip.x;
+    const dy = y - grip.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 90) return; // too close to the bow — accidental tap
+    const clampedAngle = Phaser.Math.Clamp(Math.atan2(dy, dx), CONE_MIN, CONE_MAX);
+    const aimPoint = {
+      x: grip.x + Math.cos(clampedAngle) * dist,
+      y: grip.y + Math.sin(clampedAngle) * dist,
+    };
+    this.animator.requestShot({
+      getTarget: () => aimPoint,
+      onRelease: (origin) => {
         if (!this.machine.isPlaying) return;
-        const arrow = this.arrows.fire(origin, angle, balloon.id);
+        const arrow = this.arrows.fireBallistic(origin, aimPoint);
         if (arrow) this.score.registerShotFired();
       },
     });
-    if (!accepted) {
-      // Queue full — release the reservation so the player can retry.
-      balloon.targeted = false;
-      balloon.image.clearTint();
-    }
   }
 
   private handleEscape(balloon: Balloon): void {
@@ -342,26 +357,41 @@ export class GameScene extends Phaser.Scene {
     this.emitHud();
   }
 
-  private arrowTarget(id: number): { id: number; center: { x: number; y: number }; radius: number } | null {
-    if (this.rigTest && id === this.testTargetId && this.testTarget) {
-      return {
-        id,
-        center: { x: this.testTarget.x, y: this.testTarget.y },
-        radius: 64,
-      };
+  private arrowTargets(): Array<{
+    id: number;
+    center: { x: number; y: number };
+    radius: number;
+    velX: number;
+    velY: number;
+  }> {
+    if (this.rigTest) {
+      if (!this.testTarget) return [];
+      return [
+        {
+          id: this.testTargetId,
+          center: { x: this.testTarget.x, y: this.testTarget.y },
+          radius: 64,
+          velX: 0,
+          velY: 0,
+        },
+      ];
     }
-    const b = this.balloons.liveById(id);
-    if (!b || b.destroyed) return null;
-    return { id, center: this.balloons.bodyCenter(b), radius: b.radius };
+    return this.balloons.liveTargets().map((b) => ({
+      id: b.id,
+      center: this.balloons.bodyCenter(b),
+      radius: b.radius,
+      velX: b.velX,
+      velY: b.velY,
+    }));
   }
 
-  private handleArrowHit(arrow: Arrow): void {
+  private handleArrowHit(arrow: Arrow, targetId: number): void {
     if (this.rigTest) {
       this.audio.pop();
       this.effects.scorePopup(arrow.image.x, arrow.image.y - 30, 10, 1);
       return;
     }
-    const balloon = this.balloons.liveById(arrow.targetId);
+    const balloon = this.balloons.liveById(targetId);
     if (!balloon) return;
     if (!this.balloons.beginDestroy(balloon)) return; // idempotent — scored once
     if (!this.machine.isPlaying) {
@@ -517,9 +547,13 @@ export class GameScene extends Phaser.Scene {
       if (!this.testTarget) return;
       this.animator.requestShot({
         getTarget: () => ({ x: this.testTarget?.x ?? 0, y: this.testTarget?.y ?? 0 }),
-        onRelease: (origin, angle) => {
-          this.arrows.fire(origin, angle, this.testTargetId);
-          this.score.registerShotFired();
+        onRelease: (origin) => {
+          if (!this.testTarget) return;
+          const arrow = this.arrows.fireBallistic(origin, {
+            x: this.testTarget.x,
+            y: this.testTarget.y,
+          });
+          if (arrow) this.score.registerShotFired();
         },
       });
     };
