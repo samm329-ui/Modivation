@@ -17,6 +17,16 @@ describe("scoring & combos", () => {
     expect(sm.currentMultiplier()).toBe(1);
   });
 
+  it("difficulty multiplier scales the award but not the combo", () => {
+    const sm = new ScoreManager();
+    expect(sm.registerHit(0, false, 3)).toBe(30);
+    expect(sm.registerHit(100, false, 3)).toBe(30);
+    expect(sm.registerHit(200, false, 3)).toBe(60); // 3-hit combo ×2, on Hard ×3
+    expect(sm.stats.score).toBe(120);
+    expect(sm.stats.streak).toBe(3);
+    expect(sm.stats.highestCombo).toBe(2);
+  });
+
   it("3rd consecutive hit is ×2 (20), 6th is ×3 (30), 10th is ×5 (50)", () => {
     const sm = new ScoreManager();
     const awards: number[] = [];
