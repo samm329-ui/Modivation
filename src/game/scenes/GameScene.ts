@@ -18,6 +18,7 @@ import { RahulAnimator } from "../character/RahulAnimator";
 import { BalloonManager, type Balloon } from "../balloons/BalloonManager";
 import { ArrowManager, type Arrow } from "../projectiles/ArrowManager";
 import { CONE_MAX, CONE_MIN } from "../systems/ConeGeometry";
+import { getCompositionProfile } from "../systems/Composition";
 import { Effects, ensureEffectTextures } from "../effects/Effects";
 import { sceneHandoff } from "../hooks";
 
@@ -60,6 +61,9 @@ export class GameScene extends Phaser.Scene {
   /** Reduced-motion preference, set from main.ts. */
   reducedMotion = false;
   private destroyed = false;
+  private hudBottomCache = 0;
+  private hudBottomMeasuredAt = 0;
+  private playGraceUntilMs = 0;
 
   constructor() {
     super("Game");
@@ -108,7 +112,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.effects = new Effects(this, this.reducedMotion);
 
-    this.rig.layout(w, h);
+    this.rig.layout(w, h, this.hudBottomPx());
     this.layoutShadow();
     if (!this.rigTest) this.spawnDecor();
 
@@ -126,8 +130,10 @@ export class GameScene extends Phaser.Scene {
     if (this.rigTest) {
       this.setupRigTest();
     } else {
-      // Tap-anywhere shooting on the canvas (DOM HUD controls sit above it).
+      // Tap-anywhere shooting on the canvas (DOM HUD/overlay controls ignored).
       this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        const evTarget = pointer.event?.target as Element | null | undefined;
+        if (evTarget && evTarget.closest("button, a, .overlay, #topbar")) return;
         this.tryShootAt(pointer.x, pointer.y);
       });
     }
@@ -144,17 +150,23 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- layout
   private onResize(gameSize: Phaser.Structs.Size): void {
+    // Recompose for the new viewport without resetting the game: background
+    // focal position, rig scale/anchor, shadow and decor all re-derive from
+    // the composition profile; balloons/arrows/score keep their state.
+    this.hudBottomCache = 0;
     this.layoutBackground();
-    this.rig?.layout(gameSize.width, gameSize.height);
+    this.rig?.layout(gameSize.width, gameSize.height, this.hudBottomPx());
     this.layoutShadow();
+    if (!this.rigTest && this.machine.state !== "PLAYING") this.spawnDecor();
   }
 
   private layoutBackground(): void {
     if (!this.bg?.active) return;
     const w = this.scale.width;
     const h = this.scale.height;
-    // Correction pass: dedicated landscape asset for wide screens — the
-    // portrait image is never stretched across a desktop viewport.
+    // Dedicated landscape asset for wide screens — the portrait image is
+    // never stretched across a desktop viewport. Cover-fit always (aspect
+    // preserved); only the focal crop differs per profile.
     const landscape = w / Math.max(1, h) >= 1.1 && this.textures.exists("parliament-bg-landscape");
     const key = landscape ? "parliament-bg-landscape" : "parliament-bg";
     if (this.bg.texture.key !== key) this.bg.setTexture(key);
@@ -162,12 +174,57 @@ export class GameScene extends Phaser.Scene {
     const iw = (tex as HTMLImageElement)?.width ?? 941;
     const ih = (tex as HTMLImageElement)?.height ?? 1672;
     const s = Math.max(w / iw, h / ih);
-    this.bg.setDisplaySize(iw * s, ih * s).setPosition(w / 2, h / 2);
+    const displayW = iw * s;
+    const displayH = ih * s;
+    // Focal crop: mobile keeps sky up top, Parliament mid-to-lower and the
+    // grass ground plane at the character's feet; desktop anchors the Indian
+    // flag + full Parliament architecture cleanly below the top HUD.
+    const profile = getCompositionProfile(w, h);
+    const isMobileLike = profile.name !== "desktop";
+    const fx = isMobileLike ? 0.5 : 0.5;
+    let fy = isMobileLike ? 0.4 : 0.25;
+    if (landscape && displayH > h + 1) {
+      const flagTopFrac = 298 / 1180;
+      const targetFlagY = Math.max(this.hudBottomPx() + 50, h * 0.275);
+      fy = Phaser.Math.Clamp((targetFlagY - flagTopFrac * displayH) / (h - displayH), 0, 1);
+    }
+    const posX = displayW / 2 + (w - displayW) * fx;
+    const posY = displayH / 2 + (h - displayH) * fy;
+    this.bg.setDisplaySize(displayW, displayH).setPosition(posX, posY);
   }
 
-  /** Bottom edge of the DOM HUD (+ ticker reserve) in canvas px — balloons never enter this strip. */
+  /**
+   * Bottom edge of the DOM HUD in canvas px — balloons never enter this
+   * strip. Measured from the real HUD element (re-measured on resize and
+   * at most every 300 ms so the ticker's expansion is tracked); falls back
+   * to the composition profile's HUD fraction while the HUD is hidden
+   * (home/countdown), so layout stays stable across states.
+   */
   private hudBottomPx(): number {
-    return Phaser.Math.Clamp(this.scale.height * 0.27, 150, 230);
+    const now = performance.now();
+    if (now - this.hudBottomMeasuredAt > 300 || this.hudBottomCache === 0) {
+      const hud = document.getElementById("hud");
+      if (hud && !hud.classList.contains("hidden-screen")) {
+        // Persistent HUD only: the temporary reveal ticker auto-hides and must
+        // not move the balloon exclusion line while it is visible.
+        const accuracy = document.getElementById("hud-accuracy");
+        const row2 = hud.querySelector(".hud-row2");
+        const accuracyRect = accuracy?.getBoundingClientRect();
+        const anchor: Element =
+          accuracy && accuracyRect && accuracyRect.height > 0 ? accuracy : (row2 ?? hud);
+        const rect = anchor.getBoundingClientRect();
+        if (rect.height > 0) {
+          this.hudBottomCache = rect.bottom + 8;
+          this.hudBottomMeasuredAt = now;
+        }
+      }
+    }
+    if (this.hudBottomCache > 0) return this.hudBottomCache;
+    const h = this.scale.height;
+    const profile = getCompositionProfile(this.scale.width, h);
+    // The profile fraction covers topbar+HUD; the ticker reserve rides on
+    // top of the measured value during play (element grows when visible).
+    return Phaser.Math.Clamp(h * profile.hudFrac, 104, 230);
   }
 
   private layoutShadow(): void {
@@ -175,7 +232,8 @@ export class GameScene extends Phaser.Scene {
     const s = this.rig.scaleFactor;
     this.shadow
       .setDisplaySize(620 * s, 52 * s)
-      .setPosition(this.rig.root.x + 250 * s, this.scale.height - 16);
+      // Grounded at the character's feet line, not the canvas bottom.
+      .setPosition(this.rig.root.x + 250 * s, this.rig.root.y + 6 * s);
   }
 
   // ------------------------------------------------------------- decor / home
@@ -184,18 +242,39 @@ export class GameScene extends Phaser.Scene {
     const w = this.scale.width;
     const h = this.scale.height;
     const texKey = this.textures.exists("modi-balloon") ? "modi-balloon" : "modi-balloon-fallback";
-    const spots = [
-      { x: 0.85, y: 0.36, s: 0.15 },
-      { x: 0.68, y: 0.3, s: 0.11 },
-      { x: 0.94, y: 0.55, s: 0.12 },
-    ];
+    const profile = getCompositionProfile(w, h);
+    const isPortraitPhone =
+      profile.name === "narrow-mobile" ||
+      profile.name === "standard-mobile" ||
+      profile.name === "large-mobile";
+    const spots = isPortraitPhone
+      ? [
+          { x: 0.72, y: 0.72, s: 0.11 },
+          { x: 0.88, y: 0.66, s: 0.12 },
+        ]
+      : [
+          { x: 0.85, y: 0.36, s: 0.15 },
+          { x: 0.68, y: 0.3, s: 0.11 },
+          { x: 0.94, y: 0.55, s: 0.12 },
+        ];
     for (const spot of spots) {
+      // Decor balloons follow the same composition sizing as gameplay
+      // balloons on mobile/tablet (desktop keeps height-based sizing).
+      let decorW: number;
+      let decorH: number;
+      if (profile.name === "desktop" || profile.name === "mobile-landscape") {
+        decorW = h * spot.s * 0.56;
+        decorH = h * spot.s;
+      } else {
+        decorW = Phaser.Math.Clamp(w * profile.balloonDiameterFracW, 40, 56) * (spot.s / 0.12);
+        decorH = decorW * (800 / 448);
+      }
       const img = this.add
         .image(w * spot.x, h * spot.y, texKey)
         .setDepth(5)
-        .setDisplaySize(h * spot.s * 0.56, h * spot.s)
+        .setDisplaySize(decorW, decorH)
         .setAlpha(0.92)
-        .setData({ phase: this.rng.range(0, 6), speed: this.rng.range(14, 26) });
+        .setData({ baseY: h * spot.y, phase: this.rng.range(0, 6), speed: this.rng.range(14, 26) });
       this.decor.push(img);
     }
   }
@@ -207,12 +286,19 @@ export class GameScene extends Phaser.Scene {
 
   private updateDecor(deltaMs: number, timeMs: number): void {
     const dt = Math.min(deltaMs, 50) / 1000;
+    const isPortrait = this.scale.width < this.scale.height;
     for (const d of this.decor) {
       const phase = d.getData("phase") as number;
       const speed = d.getData("speed") as number;
-      d.y -= speed * dt;
-      d.x += Math.sin(timeMs * 0.001 + phase) * 12 * dt;
-      if (d.y < -120) d.y = this.scale.height + 120;
+      if (isPortrait) {
+        const baseY = (d.getData("baseY") as number) || d.y;
+        d.y = baseY + Math.sin(timeMs * 0.0018 + phase) * 10;
+        d.x += Math.sin(timeMs * 0.0011 + phase) * 8 * dt;
+      } else {
+        d.y -= speed * dt;
+        d.x += Math.sin(timeMs * 0.001 + phase) * 12 * dt;
+        if (d.y < -120) d.y = this.scale.height + 120;
+      }
     }
   }
 
@@ -227,6 +313,7 @@ export class GameScene extends Phaser.Scene {
     if (this.scene.isPaused()) this.scene.resume();
     this.difficultyId = difficulty;
     this.difficulty.setDifficulty(difficulty);
+    this.clearDecor();
     this.resetSessionEntities();
     if (!this.machine.transition("COUNTDOWN")) {
       // From PLAYING (should not happen via UI) — force through HOME first.
@@ -242,7 +329,8 @@ export class GameScene extends Phaser.Scene {
     if (!this.machine.transition("PLAYING")) return;
     this.clearDecor();
     this.elapsedMs = 0;
-    this.spawnTimerMs = 320; // short grace before the first balloon
+    this.spawnTimerMs = 120; // brisk entry for the first balloon
+    this.playGraceUntilMs = performance.now() + 140;
     this.lastHudSecond = -1;
     this.prevMultiplier = 1;
     this.emitHud(true);
@@ -267,7 +355,10 @@ export class GameScene extends Phaser.Scene {
   resumeGame(): boolean {
     if (this.machine.state !== "PAUSED" && this.machine.state !== "REVEAL") return false;
     const ok = this.machine.resume();
-    if (ok) this.scene.resume();
+    if (ok) {
+      this.playGraceUntilMs = performance.now() + 140;
+      this.scene.resume();
+    }
     return ok;
   }
 
@@ -314,18 +405,21 @@ export class GameScene extends Phaser.Scene {
     this.lastHudSecond = -1;
     this.prevMultiplier = 1;
     this.applyAimReady();
+    this.emitHud(true);
   }
 
   // --------------------------------------------------------------- gameplay
   /**
    * Tap-anywhere shooting: any pointerdown in the gameplay area fires a
-   * ballistic arrow toward the tap point (clamped into the ±40° cone).
+   * ballistic arrow toward the tap point (clamped into the frozen
+   * 0–45° elevation envelope above the bow's horizontal).
    * No balloon needs to be tapped; hits are decided by real trajectory
    * collision, so misses are possible. HUD taps never reach the canvas
    * (DOM controls sit above it) and the HUD strip is excluded explicitly.
    */
   private tryShootAt(x: number, y: number): void {
     if (!this.machine.isPlaying || this.destroyed) return;
+    if (performance.now() < this.playGraceUntilMs) return;
     if (y < this.hudBottomPx()) return;
     const inFlight = this.arrows.activeCount + this.animator.queuedCount;
     if (inFlight >= MAX_ACTIVE_ARROWS) return;
@@ -339,12 +433,19 @@ export class GameScene extends Phaser.Scene {
       x: grip.x + Math.cos(clampedAngle) * dist,
       y: grip.y + Math.sin(clampedAngle) * dist,
     };
+    const isMobile = this.scale.width <= 600;
+    const arrowLenPx = isMobile
+      ? undefined
+      : Phaser.Math.Clamp(733 * this.rig.scaleFactor * 0.72, 90, 175);
     this.animator.requestShot({
       getTarget: () => aimPoint,
       onRelease: (origin) => {
         if (!this.machine.isPlaying) return;
-        const arrow = this.arrows.fireBallistic(origin, aimPoint);
-        if (arrow) this.score.registerShotFired();
+        const arrow = this.arrows.fireBallistic(origin, aimPoint, arrowLenPx);
+        if (arrow) {
+          this.effects.launchCue(origin.x, origin.y);
+          this.score.registerShotFired();
+        }
       },
     });
   }
@@ -409,8 +510,8 @@ export class GameScene extends Phaser.Scene {
     this.effects.burst(balloon.image, center.x, center.y, () =>
       this.balloons.finishDestroy(balloon),
     );
-    // Correction pass: no falling card entity — the reveal is a compact text ticker (DOM).
-    this.effects.scorePopup(center.x, center.y - 10, award, mult);
+    // Float score popup above the balloon silhouette so it never covers adjacent balloon faces.
+    this.effects.scorePopup(center.x, center.y - balloon.image.displayHeight * 0.62, award, mult);
     if (mult > this.prevMultiplier && mult > 1) {
       this.hooks?.onComboTier(mult);
     }
@@ -439,10 +540,30 @@ export class GameScene extends Phaser.Scene {
   getDebugStats(): Record<string, number | string> {
     const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
     const s = this.score.stats;
+    const live = this.balloons?.liveTargets() ?? [];
+    const lead = live[0];
+    const release = this.rig ? this.rig.getReleasePoint(this.rig.getAimDelta()) : { x: 0, y: 0 };
+    const leadElev = lead
+      ? +((Math.atan2(release.y - lead.image.y, lead.x - release.x) * 180) / Math.PI).toFixed(1)
+      : 0;
+    const targetable = lead ? (lead.x > release.x && leadElev >= 0 && leadElev <= 45 ? 1 : 0) : 0;
+    const proj = this.arrows?.lastProjectilePos;
     return {
       spawned: this.balloons?.debug.spawned ?? 0,
       inCone: this.balloons?.debug.inCone ?? 0,
       invalidSpawns: this.balloons?.debug.invalidAttempts ?? 0,
+      lastSpawnX: this.balloons?.debug.lastSpawnX ?? 0,
+      lastSpawnY: this.balloons?.debug.lastSpawnY ?? 0,
+      configuredEntryY: this.balloons?.debug.configuredEntryY ?? 0,
+      balloonVx: lead ? Math.round(lead.velX) : 0,
+      balloonVy: lead ? Math.round(lead.velY) : 0,
+      currentBearingDeg: leadElev,
+      maxBearingDeg: this.balloons?.debug.maxBearingDeg ?? 0,
+      targetable,
+      timeFullyVisibleMs: lead ? Math.round(lead.fullyVisibleMs) : 0,
+      projectilePos: proj ? `${proj.x},${proj.y}` : "none",
+      releaseOrigin: `${Math.round(release.x)},${Math.round(release.y)}`,
+      lastShotResult: this.arrows?.lastShotResult ?? "none",
       avgZoneMs: avg(this.debugZoneTimesMs),
       hits: s.hits,
       misses: s.misses,
@@ -454,6 +575,7 @@ export class GameScene extends Phaser.Scene {
       comboResetTimeout: this.debugComboResets.timeout,
       streak: s.streak,
       activeBalloons: this.balloons?.activeCount ?? 0,
+      visibleBalloons: this.balloons ? this.balloons.visibleCount(this.scale.width) : 0,
       queuedShots: this.animator?.queuedCount ?? 0,
       animatorBusy: this.animator?.busy ? 1 : 0,
       state: this.machine.state,
@@ -468,11 +590,21 @@ export class GameScene extends Phaser.Scene {
       this.elapsedMs / 1000,
       GAME_DURATION_SECONDS,
     );
-    this.spawnTimerMs = baseInterval * this.rng.range(0.85, 1.15);
-    if (this.balloons.activeCount >= cfg.maxActiveBalloons) return;
+    const isNarrow = this.scale.width <= 600;
+    const nextWait = baseInterval * this.rng.range(0.85, 1.15);
+    if (this.balloons.activeCount >= cfg.maxActiveBalloons) {
+      this.spawnTimerMs = nextWait;
+      return;
+    }
     const speed = this.difficulty.balloonSpeedAt(this.elapsedMs / 1000, GAME_DURATION_SECONDS);
-    const origin = this.rig.getBowGripWorld();
+    // Envelope apex is the actual bow release origin (arrow rest + ahead),
+    // never the character's bounding-box centre. Spawn uses the rest-pose
+    // origin so the right-side entry line is identical for every balloon;
+    // in-flight envelope guarding uses the live aim-dependent origin.
+    const origin = this.rig.getReleasePoint(0);
     const hudBottom = this.hudBottomPx();
+    // Balloons never spawn left of the character's bow/right extreme.
+    const safeMinX = this.rig.designToWorld({ x: 1069, y: 444 }).x;
     const spawn = (sp: number) =>
       this.balloons.spawn({
         viewWidth: this.scale.width,
@@ -482,6 +614,7 @@ export class GameScene extends Phaser.Scene {
         config: cfg,
         speedPxPerSec: sp,
         nowMs: this.elapsedMs,
+        safeMinX,
       });
     spawn(speed);
     // Occasional paired spawn in the intense stages.
@@ -491,6 +624,11 @@ export class GameScene extends Phaser.Scene {
     ) {
       spawn(speed * this.rng.range(0.9, 1.12));
     }
+    const desiredMin = Math.min(cfg.maxActiveBalloons, isNarrow ? 2 : 3);
+    this.spawnTimerMs =
+      this.balloons.activeCount < desiredMin
+        ? Math.min(nextWait, isNarrow ? 700 : 800)
+        : nextWait;
   }
 
   private finishGame(): void {
@@ -601,8 +739,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.spawnStep(dt);
-    const grip = this.rig.getBowGripWorld();
-    this.balloons.update(dt, { x: grip.x, y: grip.y }, this.scale.width, this.scale.height, this.hudBottomPx());
+    const release = this.rig.getReleasePoint(this.rig.getAimDelta());
+    const safeMinX = this.rig.designToWorld({ x: 1069, y: 444 }).x;
+    this.balloons.update(dt, { x: release.x, y: release.y }, this.scale.width, this.scale.height, this.hudBottomPx(), safeMinX);
     this.arrows.update(dt);
     this.debugMaxArrows = Math.max(this.debugMaxArrows, this.arrows.activeCount);
     this.effects.update(dt);
