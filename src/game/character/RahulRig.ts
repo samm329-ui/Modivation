@@ -17,6 +17,10 @@ import {
 } from "./CharacterLayout";
 import { BowController } from "./BowController";
 import { clampAimAngle } from "../systems/ArmIK";
+import {
+  getCompositionProfile,
+  type CompositionProfile,
+} from "../systems/Composition";
 
 export interface Pose {
   aimDelta: number;
@@ -59,6 +63,10 @@ export class RahulRig {
   private breathPhaseScaleX = 1;
   scaleFactor = 1;
   spawnSafeX = 0;
+  private anchorX = 0;
+  private anchorY = 0;
+  /** Active responsive composition profile (see Composition.ts). */
+  composition: CompositionProfile = getCompositionProfile(1280, 800);
 
   constructor(scene: Phaser.Scene) {
     this.root = scene.add.container(0, 0).setDepth(20);
@@ -150,7 +158,7 @@ export class RahulRig {
 
   getReleasePoint(angle: number, out = new Phaser.Math.Vector2()): Phaser.Math.Vector2 {
     const rest = this.designToWorld(BOW_ARROW_REST);
-    const ahead = 130 * this.scaleFactor;
+    const ahead = 65 * this.scaleFactor;
     out.set(rest.x + Math.cos(angle) * ahead, rest.y + Math.sin(angle) * ahead);
     return out;
   }
@@ -172,20 +180,51 @@ export class RahulRig {
   }
 
   // ---------------------------------------------------------------- layout
-  layout(viewWidth: number, viewHeight: number): void {
-    const aspect = viewWidth / Math.max(1, viewHeight);
-    const contentW = 1050;
-    let s: number;
-    if (aspect < 1.1) {
-      s = Math.min((viewHeight * 0.35) / DESIGN_CONTENT.height, (viewWidth - 8) / contentW);
-    } else {
-      s = Math.min((viewHeight * 0.45) / DESIGN_CONTENT.height, (viewWidth * 0.46) / contentW);
-    }
-    s = Math.min(0.62, Math.max(0.1, s));
+  /**
+   * Responsive composition (mobile-first profiles in Composition.ts).
+   * The whole hierarchical rig scales uniformly — body parts are never
+   * stretched independently. The character is anchored to the bottom-left
+   * of the gameplay viewport (canvas below the HUD), feet inside the
+   * visible area, with fit clamps guaranteeing the bow (top tip and right
+   * extreme) never crops and never reaches into the HUD strip.
+   */
+  layout(viewWidth: number, viewHeight: number, hudBottomPx = 0): void {
+    const profile = getCompositionProfile(viewWidth, viewHeight);
+    this.composition = profile;
+    const gameplayHeight = Math.max(180, viewHeight - Math.max(0, hudBottomPx));
+
+    // Target scale from the profile's character-height fraction.
+    let s = (gameplayHeight * profile.characterCanvasFrac) / DESIGN_CONTENT.height;
+
+    const x = viewWidth * profile.offsetXFrac;
+    const isPortraitPhone =
+      profile.name === "narrow-mobile" ||
+      profile.name === "standard-mobile" ||
+      profile.name === "large-mobile";
+    const bottomMargin = isPortraitPhone
+      ? Phaser.Math.Clamp(gameplayHeight * profile.bottomMarginFrac, 12, 18)
+      : gameplayHeight * profile.bottomMarginFrac;
+    const y = viewHeight - bottomMargin;
+
+    // Fit clamp (width): complete character+bow+quiver stays inside profile maxWidthFrac & viewport.
+    const contentRight = 1069; // bow-tip extreme in design coords
+    const maxByViewportWidth = (viewWidth - x - 6) / (contentRight - DESIGN_ANCHOR.x);
+    const maxByProfileWidth = (viewWidth * profile.maxWidthFrac) / DESIGN_CONTENT.width;
+    // Fit clamp (top): bow top tip stays below the HUD strip.
+    const bowTopRise = 1197 - 78; // anchor to top bow tip, design px
+    const maxByTop = (y - Math.max(0, hudBottomPx) - 4) / bowTopRise;
+    s = Math.min(
+      s,
+      Math.max(0.06, maxByViewportWidth),
+      Math.max(0.06, maxByProfileWidth),
+      Math.max(0.06, maxByTop),
+    );
+    s = Math.min(0.62, Math.max(0.06, s));
+
     this.scaleFactor = s;
     this.scaled.setScale(s);
-    const x = Math.max(2, viewWidth * 0.012);
-    const y = viewHeight - 4;
+    this.anchorX = x;
+    this.anchorY = y;
     this.root.setPosition(x, y);
     this.spawnSafeX = x + (BOW_GRIP.x - DESIGN_ANCHOR.x) * s;
     this.applyPose(this.pose);
@@ -200,13 +239,15 @@ export class RahulRig {
   }
 
   recoil(scene: Phaser.Scene): void {
-    const baseX = this.root.x;
+    scene.tweens.killTweensOf(this.root);
+    this.root.setPosition(this.anchorX, this.anchorY);
     scene.tweens.add({
       targets: this.root,
-      x: baseX - 6 * this.scaleFactor,
+      x: this.anchorX - 6 * this.scaleFactor,
       duration: 60,
       yoyo: true,
       ease: "Quad.easeOut",
+      onComplete: () => this.root.setPosition(this.anchorX, this.anchorY),
     });
   }
 
