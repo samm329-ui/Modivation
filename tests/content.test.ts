@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   POLITICAL_CARDS,
   isPublishable,
+  toPoliticalReveal,
   type PoliticalCard,
 } from "../src/data/political-content";
 import { PoliticalContentManager } from "../src/game/systems/PoliticalContentManager";
@@ -25,6 +26,12 @@ describe("political content dataset (POL tests)", () => {
       expect(c.reviewStatus).toBe("verified");
       expect(c.originalCommitment.length).toBeGreaterThan(20);
       expect(c.evidence.length).toBeGreaterThanOrEqual(1);
+      const reveal = toPoliticalReveal(c);
+      expect(reveal.title.length).toBeGreaterThan(0);
+      expect(reveal.title.length).toBeLessThanOrEqual(28);
+      expect(reveal.shortGameplayText.length).toBeGreaterThan(10);
+      expect(reveal.shortGameplayText.length).toBeLessThanOrEqual(70);
+      expect(reveal.fullExplanation.length).toBeGreaterThan(20);
     }
   });
 
