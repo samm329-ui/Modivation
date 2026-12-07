@@ -29,6 +29,7 @@ html, body {
 
 .hidden-screen { display: none !important; }
 .pointer-none { pointer-events: none !important; }
+.topbar-ghost { visibility: hidden !important; pointer-events: none !important; }
 
 .panel {
   background: var(--panel);
@@ -44,6 +45,7 @@ html, body {
   display: flex; align-items: center; justify-content: space-between;
   z-index: 40; pointer-events: none;
 }
+#topbar.topbar-front { z-index: 55; }
 #topbar > * { pointer-events: auto; }
 #topbar-title {
   font-weight: 900; letter-spacing: 0.06em; font-size: clamp(13px, 2.4vw, 20px);
@@ -81,27 +83,53 @@ html, body {
 .hud-combo .hud-label { display: block; }
 #hud-combo { font-size: clamp(17px, 3.4vw, 24px); font-weight: 900; color: var(--gold); }
 .hud-combo.active #hud-combo { text-shadow: 0 0 12px rgba(255,210,63,.9); }
-.hud-accuracy { text-align: center; font-size: 11px; color: #dbeafe; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.hud-accuracy { text-align: center; font-size: 12px; font-weight: 600; color: #e2eeff; text-shadow: 0 1px 3px rgba(0,0,0,.85); }
 
-/* Correction pass: compact reveal ticker — text only, no panel/card/box.
-   Lives under the HUD, fades in/out over ~3 s, never intercepts input. */
+/* Compact two-line reveal ticker — compact translucent text backdrop,
+   lives under the HUD, sequential queue, never intercepts input. */
 #reveal-ticker {
   text-align: center; pointer-events: none;
-  max-width: min(680px, 94vw); margin: 7px auto 0;
-  font-size: clamp(12px, 2.6vw, 15px); font-weight: 700; line-height: 1.35;
-  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.45);
-  opacity: 0; transition: opacity .35s ease;
+  width: fit-content; max-width: 93vw;
+  margin: 6px auto 0; padding: 5px 12px; border-radius: 10px;
+  background: rgba(8, 22, 52, 0.56);
+  backdrop-filter: blur(4px);
+  line-height: 1.24;
+  color: #fff;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 6px rgba(0, 0, 0, 0.7);
+  opacity: 0; transition: opacity .28s ease;
 }
 #reveal-ticker.visible { opacity: 1; }
-#ticker-kicker { color: var(--gold); font-weight: 900; letter-spacing: .08em; font-size: .82em; }
+#ticker-kicker {
+  color: var(--gold); font-weight: 900; letter-spacing: 0;
+  font-size: clamp(13px, 3.2vw, 14px);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 #ticker-kicker.st-controversy { color: #f9a8d4; }
+#ticker-text {
+  font-size: clamp(12.5px, 3.1vw, 13.5px); font-weight: 700;
+  margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (min-width: 768px) {
+  #reveal-ticker {
+    max-width: 64vw;
+    line-height: 1.28;
+  }
+  #ticker-kicker { font-size: clamp(16px, 1.35vw, 18px); letter-spacing: .03em; }
+  #ticker-text { font-size: clamp(14px, 1.2vw, 16px); }
+}
 
 /* Developer debug overlay (hidden unless toggled with ` or ?debug=1). */
 #debug-overlay {
   position: absolute; left: 10px; bottom: calc(10px + var(--safe-bottom)); z-index: 60;
   margin: 0; padding: 10px 12px; border-radius: 10px;
   background: rgba(0,0,0,.78); color: #7CFC9A; font: 11px/1.5 ui-monospace, Consolas, monospace;
-  pointer-events: none; white-space: pre-wrap;
+  pointer-events: none; white-space: pre-wrap; max-width: calc(100vw - 20px);
+}
+@media (max-width: 600px) {
+  #debug-overlay { padding: 6px 8px; font-size: 9.5px; line-height: 1.35; }
 }
 
 #combo-flash {
@@ -157,19 +185,96 @@ html, body {
   flex-direction: column; justify-content: space-between; align-items: stretch;
   background: linear-gradient(180deg, rgba(4,12,34,.55) 0%, rgba(4,12,34,0) 34%, rgba(4,12,34,0) 55%, rgba(4,12,34,.45) 100%);
   padding-top: calc(56px + var(--safe-top));
+  overflow-y: auto;
 }
 .home-top { text-align: center; pointer-events: none; }
 .game-logo {
-  margin: 0; font-size: clamp(26px, 8.2vw, 64px); font-weight: 900; font-style: italic; letter-spacing: .01em;
+  margin: 0; font-size: clamp(22px, 7.2vw, 60px); font-weight: 900; font-style: italic; letter-spacing: .01em;
   white-space: nowrap;
   color: var(--gold); text-shadow: 0 3px 0 #7c2d12, 0 6px 0 rgba(0,0,0,.25), 0 10px 26px rgba(0,0,0,.5);
 }
 
-/* Portrait phones: panel sits under the title so Rahul stays visible below. */
+/* Portrait phones: compact home card near top so Rahul + Parliament remain clearly visible below. */
 @media (orientation: portrait) and (max-width: 640px) {
-  .home-overlay { justify-content: flex-start; }
-  .home-panel { margin-top: 12px; }
+  .home-overlay { justify-content: flex-start; padding-top: calc(42px + var(--safe-top)); gap: 6px; }
+  .home-panel { margin-top: 6px; padding: 12px; gap: 8px; }
   .home-meta { display: none; }
+  .home-instruction { font-size: 12.5px; padding: 0 8px; margin-top: 4px; }
+  .diff-btn { padding: 7px 4px; }
+  .diff-btn strong { font-size: 14.5px; }
+  .btn-big { font-size: 18px; padding: 12px 20px; }
+  .home-links { flex-wrap: nowrap; gap: 4px; }
+  .home-links .btn { padding: 6px 6px; font-size: 12.5px; white-space: nowrap; }
+  .home-best { font-size: 13px; }
+  .home-panel .disclaimer { font-size: 10.5px; line-height: 1.35; }
+}
+@media (orientation: portrait) and (max-height: 620px) {
+  .home-overlay { padding-top: calc(28px + var(--safe-top)); }
+  .home-instruction { display: none; }
+  .home-panel { padding: 10px; gap: 6px; }
+  .home-panel .disclaimer { display: none; }
+}
+
+/* Short viewports (landscape phones): the home screen must fit without
+   clipping the Start button. Compact the title stack and panel instead of
+   relying on scroll alone. */
+@media (max-height: 520px) {
+  .home-overlay {
+    justify-content: flex-start; gap: 8px;
+    padding-top: calc(8px + var(--safe-top));
+  }
+  .game-logo { font-size: clamp(20px, 7vh, 34px); white-space: normal; }
+  .tagline, .home-instruction { display: none; }
+  .home-panel {
+    padding: 10px; gap: 6px;
+    margin-bottom: calc(6px + var(--safe-bottom));
+  }
+  .home-meta, .home-panel .disclaimer { display: none; }
+  .diff-btn { padding: 5px 4px; }
+  .diff-btn small { display: none; }
+  .btn-big { font-size: 18px; padding: 9px 20px; }
+  .home-links { flex-wrap: nowrap; }
+  .home-links .btn { padding: 6px 8px; font-size: 13px; }
+}
+
+/* Compact HUD on phones: keep topbar clear of HUD and keep the gameplay
+   corridor roomy. */
+@media (orientation: portrait) and (max-width: 640px) {
+  #topbar { top: calc(6px + var(--safe-top)); }
+  .icon-btn { width: 40px; height: 40px; font-size: 17px; }
+  #hud { top: calc(52px + var(--safe-top)); gap: 4px; }
+  .hud-main { padding: 4px 8px; }
+  .hud-value { font-size: clamp(15px, 4vw, 19px); }
+  .hud-row2 { padding: 4px 10px; }
+  .hud-timer { font-size: clamp(14px, 3.4vw, 17px); }
+  #hud-combo { font-size: clamp(15px, 3.6vw, 19px); }
+}
+
+/* Short viewports (small phones + landscape phones): tighten further. */
+@media (max-height: 760px) {
+  #hud { gap: 4px; }
+  .hud-main { padding: 3px 8px; }
+  .hud-value { font-size: clamp(14px, 3.4vw, 18px); }
+  .hud-row2 { padding: 3px 10px; }
+  .hud-progress { height: 9px; }
+  .hud-accuracy { font-size: 11px; }
+  #reveal-ticker { margin-top: 4px; }
+}
+
+@media (max-height: 520px) {
+  .hud-accuracy { display: none; }
+}
+
+@media (max-height: 480px) {
+  #topbar { top: calc(4px + var(--safe-top)); }
+  #topbar-title { display: none; }
+  #hud { top: calc(38px + var(--safe-top)); gap: 3px; }
+  .hud-label { font-size: 8px; }
+  .hud-value { font-size: 15px; }
+  .hud-row2 { padding: 3px 10px; }
+  .hud-timer { font-size: 14px; }
+  #hud-combo { font-size: 15px; }
+  #reveal-ticker { width: 93vw; max-width: 94vw; margin-top: 3px; }
 }
 .game-logo span { color: #fff; }
 .game-logo-small { font-weight: 900; font-style: italic; color: var(--gold); font-size: 22px; text-align: center; }
@@ -190,7 +295,8 @@ html, body {
 .diff-btn .diff-mult { color: var(--gold); font-weight: 900; }
 .diff-btn small { color: #bcd3ff; font-size: 11px; }
 .diff-btn.selected { background: linear-gradient(180deg, #ffcf4d, #f59e0b); color: #3a2200; border-color: #ffe08a; }
-.diff-btn.selected small { color: #6b4a00; }
+.diff-btn.selected .diff-mult { color: #6b2f00; }
+.diff-btn.selected small { color: #5c3d00; }
 .home-meta { margin: 0; text-align: center; font-size: 12px; color: #bfdbfe; }
 .home-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px; }
 .home-best { text-align: center; font-weight: 800; color: var(--gold); font-size: 14px; }
@@ -204,7 +310,8 @@ html, body {
 
 /* ---------- Countdown ---------- */
 #countdown-text {
-  font-size: clamp(48px, 16vw, 120px); font-weight: 900; font-style: italic;
+  text-align: center; max-width: 92vw; padding: 0 12px;
+  font-size: clamp(32px, 10.5vw, 108px); font-weight: 900; font-style: italic;
   color: var(--gold); text-shadow: 0 4px 0 #92400e, 0 10px 30px rgba(0,0,0,.6);
 }
 #countdown-text.tick { animation: tick-pop .45s ease-out; }
