@@ -47,6 +47,22 @@ html, body {
 }
 #topbar.topbar-front { z-index: 55; }
 #topbar > * { pointer-events: auto; }
+
+/* First-visit autoplay hint: audible playback needs a user gesture. */
+.sound-hint {
+  position: absolute; top: calc(58px + var(--safe-top)); right: 10px; z-index: 56;
+  min-height: 44px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--gold); background: rgba(9, 32, 72, 0.94);
+  color: var(--gold); font: inherit; font-size: 13px; font-weight: 800;
+  letter-spacing: .02em; cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0,0,0,.35);
+  animation: sound-hint-pulse 2.4s ease-in-out infinite;
+}
+.sound-hint:active { transform: scale(.97); }
+@keyframes sound-hint-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,210,63,0); }
+  50% { box-shadow: 0 0 0 6px rgba(255,210,63,.16); }
+}
 #topbar-title {
   font-weight: 900; letter-spacing: 0.06em; font-size: clamp(13px, 2.4vw, 20px);
   color: var(--gold); text-shadow: 0 2px 0 #7c2d12, 0 3px 8px rgba(0,0,0,.5);
