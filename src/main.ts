@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { BootScene } from "./game/scenes/BootScene";
 import { GameScene } from "./game/scenes/GameScene";
 import { AppController } from "./ui/AppController";
+import { installViewportLock } from "./ui/ViewportLock";
 import { sceneHandoff } from "./game/hooks";
 
 /**
@@ -22,6 +23,12 @@ const getGameScene = (): GameScene | null => {
 };
 
 const controller = new AppController(getGameScene);
+
+// Pin #app to the visual viewport before Phaser measures it: OEM browsers can
+// apply their own page zoom, leaving the layout viewport larger than what the
+// user actually sees (cut-off character legs on Vivo's default browser, …).
+const appRoot = document.getElementById("app");
+if (appRoot) installViewportLock(appRoot);
 
 // Hand hooks/flags to the scenes BEFORE creating the game (Phaser auto-starts
 // the Boot scene immediately; callbacks would race it).

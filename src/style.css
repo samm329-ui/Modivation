@@ -15,14 +15,23 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+/* Buttons: kill double-tap-to-zoom without disabling panning/accessibility. */
+button { touch-action: manipulation; }
+
 html, body {
   margin: 0; padding: 0; height: 100%; overflow: hidden;
   background: var(--navy); color: #fff;
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   overscroll-behavior: none;
+  /* Stop mobile browsers' text autosizing ("font boosting") from inflating
+     the UI; it is ignored where unsupported. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
-#app { position: fixed; inset: 0; height: 100dvh; }
+/* vh fallback first, then dvh where supported; ViewportLock.ts refines the
+   exact size from window.visualViewport on browsers that zoom the page. */
+#app { position: fixed; inset: 0; height: 100vh; height: 100dvh; }
 
 #game-root { position: absolute; inset: 0; touch-action: none; }
 #game-root canvas { display: block; touch-action: none; }
