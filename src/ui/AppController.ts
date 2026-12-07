@@ -5,11 +5,13 @@ import {
   type PoliticalReveal,
 } from "../data/political-content";
 import type { Difficulty } from "../game/config/GameConfig";
+import { DIFFICULTIES, GAME_DURATION_SECONDS } from "../game/config/GameConfig";
 import type { SceneHooks, HudSnapshot, RunResult } from "../game/GameBridge";
 import type { GameScene } from "../game/scenes/GameScene";
 import type { GameState } from "../game/systems/GameStateMachine";
 import { GameStorage } from "../game/systems/Storage";
 import { performanceRating, type SessionStats } from "../game/systems/ScoreManager";
+import { canvasToBlob, renderScoreCard } from "./ShareCard";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -45,6 +47,7 @@ export class AppController {
   private state: GameState = "HOME";
   private readonly rigTest: boolean;
   private menuMusic: HTMLAudioElement | null = null;
+  private menuMusicStarted = false;
 
   constructor(private getScene: () => GameScene | null) {
     this.rigTest = new URLSearchParams(location.search).has("rigtest");
@@ -58,6 +61,7 @@ export class AppController {
       onHud: (hud) => this.onHud(hud),
       onReveal: (card) => this.onReveal(card),
       onComboTier: (mult) => this.onComboTier(mult),
+      onHaptic: (pattern) => this.haptic(pattern),
       onGameOver: (result) => this.onGameOver(result),
     };
     this.bind();
@@ -90,6 +94,7 @@ export class AppController {
     click("btn-start", () => this.startFromHome());
     click("btn-again", () => this.startRun());
     click("btn-share", () => void this.shareScore());
+    click("btn-save-card", () => void this.saveScoreCard());
     click("btn-sound", () => this.toggleSound());
     click("btn-pause", () => this.sceneRef()?.pauseGame());
 
@@ -97,8 +102,15 @@ export class AppController {
       this.unlockAudio();
       const scene = this.sceneRef();
       if (!scene) return;
-      if (this.state === "PLAYING") scene.pauseGame();
-      else {
+      if (this.state === "PLAYING") {
+        // Leaving mid-run is destructive: pause first, then confirm.
+        if (scene.pauseGame()) this.showConfirm("home");
+      } else if (this.state === "COUNTDOWN") {
+        this.cancelCountdown();
+        scene.abortCountdownToHome();
+      } else if (this.state === "PAUSED") {
+        this.showConfirm("home");
+      } else {
         scene.closeReveal();
         scene.goHome();
         this.startMenuMusicFromGesture();
@@ -106,21 +118,26 @@ export class AppController {
     });
 
     click("btn-resume", () => this.sceneRef()?.resumeGame());
-    click("btn-home-pause", () => {
-      this.sceneRef()?.goHome();
-      this.startMenuMusicFromGesture();
-    });
+    click("btn-home-pause", () => this.showConfirm("home"));
     click("btn-home-results", () => {
       this.sceneRef()?.goHome();
       this.startMenuMusicFromGesture();
     });
-    click("btn-restart-pause", () => {
-      $("pause-confirm").classList.remove("hidden-screen");
-    });
-    click("btn-restart-cancel", () => {
-      $("pause-confirm").classList.add("hidden-screen");
-    });
+    click("btn-restart-pause", () => this.showConfirm("restart"));
+    click("btn-restart-cancel", () => this.hideConfirms());
     click("btn-restart-confirm", () => this.startRun());
+    click("btn-home-confirm", () => {
+      this.hideConfirms();
+      this.sceneRef()?.goHome();
+      this.startMenuMusicFromGesture();
+    });
+    click("btn-home-cancel", () => this.hideConfirms());
+    click("btn-howto-pause", () => this.show("screen-howto"));
+    click("btn-sound-pause", () => this.toggleSound());
+    click("btn-countdown-cancel", () => {
+      this.cancelCountdown();
+      this.sceneRef()?.abortCountdownToHome();
+    });
 
     document.querySelectorAll<HTMLButtonElement>(".diff-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -131,11 +148,13 @@ export class AppController {
 
     click("btn-howto", () => this.show("screen-howto"));
     click("btn-howto-close", () => {
+      if (this.state === "HOME" && !this.rigTest) {
+        // The button says "Let's play" — so actually start the run.
+        this.startFromHome();
+        return;
+      }
       this.hide("screen-howto");
       if (!this.storage.get().tutorialSeen) this.storage.setTutorialSeen();
-      if (this.state === "HOME" && !this.rigTest) {
-        /* stay on home — player presses Start */
-      }
     });
     click("btn-about", () => this.show("screen-about"));
     click("btn-about-close", () => this.hide("screen-about"));
@@ -152,6 +171,9 @@ export class AppController {
     if (this.menuMusic) {
       this.menuMusic.loop = true;
       this.menuMusic.volume = 0.35;
+      this.menuMusic.addEventListener("playing", () => {
+        this.menuMusicStarted = true;
+      });
       // Try right away: the browser allows this for returning visitors (or
       // when autoplay is permitted); otherwise the first gesture starts it.
       void this.menuMusic.play().catch(() => undefined);
@@ -209,9 +231,15 @@ export class AppController {
       return;
     }
     if (key === "escape") {
-      if (this.state === "PLAYING") scene.pauseGame();
-      else if (this.state === "PAUSED") scene.resumeGame();
-      else if (!this.isHidden("screen-howto")) this.hide("screen-howto");
+      if (this.state === "COUNTDOWN") {
+        this.cancelCountdown();
+        scene.abortCountdownToHome();
+      } else if (this.state === "PLAYING") {
+        scene.pauseGame();
+      } else if (this.state === "PAUSED") {
+        if (!this.isHidden("pause-confirm") || !this.isHidden("home-confirm")) this.hideConfirms();
+        else scene.resumeGame();
+      } else if (!this.isHidden("screen-howto")) this.hide("screen-howto");
       else if (!this.isHidden("screen-about")) this.hide("screen-about");
       else if (!this.isHidden("screen-stats")) this.hide("screen-stats");
       return;
@@ -225,7 +253,7 @@ export class AppController {
       return;
     }
     if (key === "r") {
-      if (this.state === "PAUSED") $("pause-confirm").classList.remove("hidden-screen");
+      if (this.state === "PAUSED") this.showConfirm("restart");
       else if (this.state === "GAME_OVER") this.startRun();
     }
   }
@@ -246,6 +274,16 @@ export class AppController {
   }
   private hide(id: string): void {
     $(id).classList.add("hidden-screen");
+  }
+
+  /** Only one confirmation is shown at a time inside the pause dialog. */
+  private showConfirm(kind: "restart" | "home"): void {
+    $("pause-confirm").classList.toggle("hidden-screen", kind !== "restart");
+    $("home-confirm").classList.toggle("hidden-screen", kind !== "home");
+  }
+  private hideConfirms(): void {
+    $("pause-confirm").classList.add("hidden-screen");
+    $("home-confirm").classList.add("hidden-screen");
   }
 
   private unlockAudio(): void {
@@ -285,7 +323,7 @@ export class AppController {
 
   private refreshHomeBest(): void {
     const best = this.storage.get().bestScore;
-    $("home-best").textContent = best > 0 ? `★ Personal best: ${best}` : "Personal best: — play your first game!";
+    $("home-best").textContent = best > 0 ? `★ Personal best: ${best.toLocaleString("en-IN")}` : "Personal best: — play your first game!";
   }
 
   // ------------------------------------------------------------ state -> UI
@@ -325,10 +363,8 @@ export class AppController {
       $("topbar-title").classList.remove("topbar-ghost");
       if (!this.rigTest) $("btn-pause").classList.remove("hidden-screen");
     } else if (state === "PAUSED") {
-      this.hide("pause-confirm");
-      if (this.lastHud) {
-        $("pause-remaining").textContent = `${fmtTime(this.lastHud.remainingMs)} remaining`;
-      }
+      this.hideConfirms();
+      this.updatePauseStats();
       this.show("screen-pause");
     } else if (state === "GAME_OVER") {
       this.hide("hud");
@@ -364,6 +400,25 @@ export class AppController {
     document.querySelector(".hud-combo")?.classList.toggle("active", mult > 1);
     const acc = s.shotsFired > 0 ? (s.hits / s.shotsFired) * 100 : 0;
     $("hud-accuracy").textContent = `Shot Accuracy ${fmtAccuracy(acc)} · Shots ${s.shotsFired} · Streak ${s.streak}`;
+  }
+
+  private updatePauseStats(): void {
+    if (!this.lastHud) return;
+    const s = this.lastHud.stats;
+    const acc = s.shotsFired > 0 ? (s.hits / s.shotsFired) * 100 : 0;
+    $("pause-remaining").textContent = `${fmtTime(this.lastHud.remainingMs)} remaining`;
+    $("pause-stats").textContent =
+      `Score ${s.score.toLocaleString("en-IN")} · ${s.hits} hits · ${fmtAccuracy(acc)} accuracy`;
+  }
+
+  /** Short haptic pulse on hit/miss/game-over where the device supports it. */
+  private haptic(pattern: number | number[]): void {
+    try {
+      const nav = navigator as Navigator & { vibrate?: (p: number | number[]) => boolean };
+      if (typeof nav.vibrate === "function") nav.vibrate(pattern);
+    } catch {
+      /* unsupported — ignore */
+    }
   }
 
   private onComboTier(multiplier: number): void {
@@ -539,6 +594,8 @@ export class AppController {
 
   private runCountdown(scene: GameScene): void {
     this.cancelCountdown();
+    const diff = DIFFICULTIES[this.selectedDifficulty];
+    $("countdown-difficulty").textContent = `${diff.label} difficulty · ${GAME_DURATION_SECONDS} seconds`;
     this.show("screen-countdown");
     const el = $("countdown-text");
     const steps: Array<{ text: string; ms: number; beep: boolean }> = [
@@ -582,18 +639,10 @@ export class AppController {
       misses: result.misses,
       escaped: result.escaped,
     });
-    const fakeStats: SessionStats = {
-      shotsFired: result.shotsFired,
-      hits: result.hits,
-      misses: result.misses,
-      escaped: result.escaped,
-      score: result.score,
-      streak: 0,
-      highestCombo: result.highestCombo,
-      promisesRevealed: result.promisesRevealed,
-      controversiesRevealed: result.controversiesRevealed,
-    };
+    const fakeStats: SessionStats = this.statsFromResult(result);
+    const diff = DIFFICULTIES[result.difficulty];
     $("results-score").textContent = result.score.toLocaleString("en-IN");
+    $("results-difficulty").textContent = `Difficulty · ${diff.label} · ${diff.scoreMultiplier}× score`;
     $("results-hits").textContent = String(result.hits);
     $("results-misses").textContent = String(result.misses);
     $("results-escaped").textContent = String(result.escaped);
@@ -608,14 +657,9 @@ export class AppController {
     this.refreshHomeBest();
   }
 
-  private async shareScore(): Promise<void> {
-    const result = this.lastResult;
-    const feedback = $("share-feedback");
-    if (!result) {
-      feedback.textContent = "Finish a game first, then share your score.";
-      return;
-    }
-    const fakeStats: SessionStats = {
+  /** Rebuild a SessionStats view from a finished run (for rating/share text). */
+  private statsFromResult(result: RunResult): SessionStats {
+    return {
       shotsFired: result.shotsFired,
       hits: result.hits,
       misses: result.misses,
@@ -626,14 +670,34 @@ export class AppController {
       promisesRevealed: result.promisesRevealed,
       controversiesRevealed: result.controversiesRevealed,
     };
+  }
+
+  private async shareScore(): Promise<void> {
+    const result = this.lastResult;
+    const feedback = $("share-feedback");
+    if (!result) {
+      feedback.textContent = "Finish a game first, then share your score.";
+      return;
+    }
+    const rating = performanceRating(this.statsFromResult(result));
     const url = location.origin !== "null" && location.href.startsWith("http") ? location.href.split("#")[0] : "https://modivation.vercel.app/";
     const text =
-      `I scored ${result.score} points in Modi Promise Pop! ${performanceRating(fakeStats)} · ` +
+      `I scored ${result.score.toLocaleString("en-IN")} points in Modi Promise Pop! ${rating} · ` +
       `${result.hits} hits · ${fmtAccuracy(result.accuracy)} accuracy. Can you beat my score?`;
-    const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
+    type SharePayload = ShareData & { files?: File[] };
+    const nav = navigator as Navigator & {
+      share?: (data: SharePayload) => Promise<void>;
+      canShare?: (data: SharePayload) => boolean;
+    };
     if (typeof nav.share === "function") {
       try {
-        await nav.share({ title: "Modi Promise Pop", text, url });
+        const card = await this.buildShareCard();
+        const file = card ? new File([card], "modi-promise-pop-score.png", { type: "image/png" }) : null;
+        const payload: SharePayload = { title: "Modi Promise Pop", text, url };
+        if (file && typeof nav.canShare === "function" && nav.canShare({ files: [file] })) {
+          payload.files = [file];
+        }
+        await nav.share(payload);
         feedback.textContent = "Thanks for sharing!";
         return;
       } catch (err) {
@@ -649,10 +713,43 @@ export class AppController {
     }
   }
 
+  /** Render the current run's share card as a PNG blob (null if encoding fails). */
+  private async buildShareCard(): Promise<Blob | null> {
+    if (!this.lastResult) return null;
+    const rating = performanceRating(this.statsFromResult(this.lastResult));
+    return canvasToBlob(renderScoreCard(this.lastResult, rating));
+  }
+
+  /** Always-available image export, including desktop browsers without file sharing. */
+  private async saveScoreCard(): Promise<void> {
+    const feedback = $("share-feedback");
+    if (!this.lastResult) {
+      feedback.textContent = "Finish a game first, then save the score card.";
+      return;
+    }
+    const blob = await this.buildShareCard();
+    if (!blob) {
+      feedback.textContent = "Could not create the score card on this device.";
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `modi-promise-pop-${this.lastResult.score}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    feedback.textContent = "Score card saved to your downloads.";
+  }
+
   // ------------------------------------------------------------------ stats
   private fillStats(): void {
     const s = this.storage.get();
     $("stats-best").textContent = s.bestScore.toLocaleString("en-IN");
+    $("stats-best-easy").textContent = (s.bestScoreByDifficulty.easy ?? 0).toLocaleString("en-IN");
+    $("stats-best-normal").textContent = (s.bestScoreByDifficulty.normal ?? 0).toLocaleString("en-IN");
+    $("stats-best-hard").textContent = (s.bestScoreByDifficulty.hard ?? 0).toLocaleString("en-IN");
     $("stats-accuracy").textContent = fmtAccuracy(s.bestAccuracy);
     $("stats-combo").textContent = `×${s.highestCombo}`;
     $("stats-games").textContent = String(s.gamesPlayed);
@@ -707,9 +804,19 @@ export class AppController {
     btn.textContent = enabled ? "🔊" : "🔇";
     btn.setAttribute("aria-pressed", String(enabled));
     btn.setAttribute("aria-label", enabled ? "Mute sound" : "Unmute sound");
+    const pauseBtn = $("btn-sound-pause");
+    pauseBtn.textContent = enabled ? "🔊 Sound on" : "🔇 Sound off";
+    pauseBtn.setAttribute("aria-pressed", String(enabled));
+    pauseBtn.setAttribute("aria-label", enabled ? "Mute sound" : "Unmute sound");
   }
 
   private toggleSound(): void {
+    // Autoplay-blocked first visit: the song has never actually played, so
+    // the first tap on the sound button should start it, not mute silence.
+    if (this.audioEnabled && this.state === "HOME" && !this.menuMusicStarted) {
+      this.syncMenuMusic();
+      return;
+    }
     const next = !this.audioEnabled;
     this.storage.setSoundEnabled(next);
     this.syncSoundButton();
