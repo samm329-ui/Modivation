@@ -115,7 +115,7 @@ export class ArrowManager {
     const len = arrowLenPx ?? (isMobile
       ? Phaser.Math.Clamp(w * 0.1, 34, 40)
       : Phaser.Math.Clamp(Math.min(w, h) * 0.16, 86, 165));
-    const displayH = isMobile ? Math.max(7, (len * 75) / 733) : (len * 75) / 733;
+    const displayH = isMobile ? Math.max(7, (len * 75) / 706) : (len * 75) / 706;
     img.setDisplaySize(len, displayH);
     img.setPosition(origin.x, origin.y);
     img.setRotation(Math.atan2(vy, vx));
