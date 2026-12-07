@@ -33,5 +33,6 @@ export interface SceneHooks {
   onHud: (hud: HudSnapshot) => void;
   onReveal: (card: PoliticalCard) => void;
   onComboTier: (multiplier: number) => void;
+  onHaptic?: (pattern: number | number[]) => void;
   onGameOver: (result: RunResult) => void;
 }
