@@ -8,7 +8,8 @@ export type Difficulty = "easy" | "normal" | "hard";
 
 export interface DifficultyConfig {
   label: string;
-  scoreMultiplierLabel: string;
+  /** Applied to every hit award. Matches the 1× / 2× / 3× shown on the home screen. */
+  scoreMultiplier: number;
   initialSpawnIntervalMs: number;
   minSpawnIntervalMs: number;
   initialBalloonSpeed: number; // px/s at progress 0
@@ -35,7 +36,7 @@ export const ARROW_LIFETIME_MS = 1800;
 export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   easy: {
     label: "Easy",
-    scoreMultiplierLabel: "1×",
+    scoreMultiplier: 1,
     initialSpawnIntervalMs: 2000,
     minSpawnIntervalMs: 1500,
     initialBalloonSpeed: 50,
@@ -46,7 +47,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   },
   normal: {
     label: "Normal",
-    scoreMultiplierLabel: "2×",
+    scoreMultiplier: 2,
     initialSpawnIntervalMs: 1500,
     minSpawnIntervalMs: 1000,
     initialBalloonSpeed: 70,
@@ -57,7 +58,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   },
   hard: {
     label: "Hard",
-    scoreMultiplierLabel: "3×",
+    scoreMultiplier: 3,
     initialSpawnIntervalMs: 1100,
     minSpawnIntervalMs: 800,
     initialBalloonSpeed: 90,
