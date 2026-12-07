@@ -44,6 +44,9 @@
            user interaction (browser autoplay policy) and follows the sound toggle. -->
       <audio id="menu-music" src="audio/menu-music.mp3" loop preload="auto"></audio>
 
+      <!-- Gameplay bed: low-volume loop that only runs while a round is in play. -->
+      <audio id="gameplay-music" src="audio/gameplay-music.mp3" loop preload="auto"></audio>
+
       <!-- ============ TOP BAR (always available controls) ============ -->
       <header id="topbar" class="hidden-screen">
         <button id="btn-home-top" class="icon-btn" type="button" aria-label="Go to main menu" title="Main menu">⌂</button>
@@ -53,6 +56,10 @@
           <button id="btn-pause" class="icon-btn hidden-screen" type="button" aria-label="Pause game" title="Pause (Space)">⏸</button>
         </div>
       </header>
+
+      <!-- Shown when the browser blocks audible autoplay on a first visit:
+           one tap starts the menu music (and unlocks game audio). -->
+      <button id="sound-hint" class="sound-hint hidden-screen" type="button" aria-label="Enable sound">🔊 Tap for sound</button>
 
       <!-- ============ HUD ============ -->
       <section id="hud" class="hidden-screen" aria-live="off">
