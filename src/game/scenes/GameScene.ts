@@ -501,9 +501,14 @@ export class GameScene extends Phaser.Scene {
     }
     const center = this.balloons.bodyCenter(balloon);
     const isControversy = balloon.promise.type === "current_controversy";
-    const award = this.score.registerHit(this.elapsedMs, isControversy);
+    const award = this.score.registerHit(
+      this.elapsedMs,
+      isControversy,
+      DIFFICULTIES[this.difficultyId].scoreMultiplier,
+    );
     const mult = this.score.currentMultiplier();
     this.audio.pop();
+    this.hooks?.onHaptic?.(mult > 1 ? [12, 30, 12] : 12);
     if (mult > 1) this.audio.combo(mult);
     this.debugZoneTimesMs.push(this.elapsedMs - balloon.bornAtMs);
     this.debugProjTimesMs.push(arrow.ageMs);
@@ -527,6 +532,7 @@ export class GameScene extends Phaser.Scene {
     if (this.score.stats.streak > 0) this.debugComboResets.miss += 1;
     this.score.registerMiss();
     this.audio.miss();
+    this.hooks?.onHaptic?.(30);
     this.prevMultiplier = 1;
     this.emitHud();
   }
@@ -640,6 +646,7 @@ export class GameScene extends Phaser.Scene {
       this.machine.force("GAME_OVER");
     }
     this.audio.gameOver();
+    this.hooks?.onHaptic?.([20, 50, 20]);
     const s = this.score.stats;
     this.hooks?.onGameOver({
       difficulty: this.difficultyId,
