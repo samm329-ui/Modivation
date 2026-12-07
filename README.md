@@ -38,7 +38,7 @@ No sign-up. No download. No backend. Open the page, press **Start**, play.
 ## How to play
 
 1. **🎈 Tap / click anywhere in the play area** — Rahul fires a ballistic arrow
-   toward that point (clamped to the ±40° shooting cone). You don't need to tap
+   toward that point (clamped to the 0–45° elevation envelope). You don't need to tap
    the balloon itself, and balloons move: **lead your targets**. Empty-sky taps
    count as shots — and misses.
 2. **💥 Burst balloons** — each hit reveals a sourced commitment/controversy
@@ -72,7 +72,7 @@ No sign-up. No download. No backend. Open the page, press **Start**, play.
 | Group spawns (after 35 s) | — | 10% | 18% |
 
 Difficulty actually changes gameplay (speed, density, target size, group
-spawns) — not just points.
+spawns) and multiplies every hit's score (1× / 2× / 3×).
 
 ## Features
 
@@ -87,7 +87,7 @@ spawns) — not just points.
   Subtle breathing and draw-brace keep the pose cohesive with zero drift over
   100+ shots. Try it standalone with `?rigtest=1`.
 - **Fair balloon flight** — lane-based spawns from below/right with randomised
-  velocities, steered to stay inside the ±40° cone for a guaranteed reaction
+  velocities, steered to stay inside the 0–45° shooting envelope for a guaranteed reaction
   window, with minimum separation and bow distance enforced at spawn.
 - **Sourced reveals** — 21 verified cards separating manifesto commitments
   from clearly labelled current controversies, each with its original source,
@@ -95,8 +95,11 @@ spawns) — not just points.
   implemented / disputed*) and both government and critical assessments where
   delivery is contested. Unverified items are withheld from the deck.
 - **60-second arcade loop** — score, hits/misses/escaped, accuracy, streak and
-  combo HUD, end-of-round ratings, personal bests and lifetime statistics —
-  all stored locally on your device.
+  combo HUD, end-of-round ratings, personal bests (overall and per difficulty)
+  and lifetime statistics — all stored locally on your device.
+- **Shareable results** — Web Share with a generated score-card image where the
+  device supports it, clipboard fallback, and a PNG score card you can always
+  save from the results screen.
 - **Instant on any device** — mouse, touch and keyboard; responsive
   phone-to-desktop layouts; synthesised Web Audio sound effects (no audio
   files); deterministic seeded spawns for fair, repeatable runs.
