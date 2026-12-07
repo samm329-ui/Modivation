@@ -41,9 +41,9 @@ export const STRING_REST: Joint = {
  * the string/nock pulls subtly back 4px inside the hand while the unified
  * character braces smoothly backward.
  */
-export const DRAW_HAND_READY: Joint = { x: 526, y: 415.6 };
-export const DRAW_HAND_PULLED: Joint = { x: 521, y: 415.9 };
-export const DRAW_HAND_RELEASED: Joint = { x: 526, y: 415.6 };
+export const DRAW_HAND_READY: Joint = { x: 556, y: 413.9 };
+export const DRAW_HAND_PULLED: Joint = { x: 551, y: 414.2 };
+export const DRAW_HAND_RELEASED: Joint = { x: 556, y: 413.9 };
 
 /** Native angle of the arrow in the approved illustration (-3.234 deg). */
 export const ARROW_NATIVE_ANGLE = (-3.234 * Math.PI) / 180;
@@ -52,18 +52,18 @@ export const ARROW_NATIVE_ANGLE = (-3.234 * Math.PI) / 180;
 export const ARROW_SPEC = {
   texture: "rahul-arrow",
   pivotX: 7,
-  pivotY: 37,
-  width: 733,
+  pivotY: 37.5,
+  width: 706,
   height: 75,
 } as const;
 
 /** Foreground pinching fingers overlay (`rahul_draw_fingers_fg.png`), exact canvas offset. */
 export const FINGERS_FG = {
   texture: "rahul-fingers-fg",
-  x: 488,
+  x: 490,
   y: 390,
-  width: 53,
-  height: 55,
+  width: 74,
+  height: 54,
 } as const;
 
 /**
