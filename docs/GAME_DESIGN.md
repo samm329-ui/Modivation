@@ -39,7 +39,7 @@ when the balloon leaves. Empty-space taps never fire and never count.
 ## Balloons
 
 - **Cone-constrained (correction pass):** spawns are validated against the
-  ±40° shooting cone from the bow release point (`ConeGeometry.ts`):
+  0–45° shooting envelope from the bow release point (`ConeGeometry.ts`):
   in front of Rahul, below the HUD strip (body included), ≥ viewport-scaled
   minimum distance, separated from other balloons, guaranteed 3–6 s transit.
 - Travel is parametric on an arc inside the cone (θ decreasing toward the
