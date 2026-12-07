@@ -29,8 +29,8 @@
 | Asset Path | Dimensions | Format / Mode | Alpha | Nontransparent BBox | Origin / Pivot | Runtime Consumer |
 | --- | --- | --- | --- | --- | --- | --- |
 | `public/assets/rahul-unified/rahul_character.png` | `1313×1198` | PNG / RGBA | Yes | `[113, 0, 1068, 1197]` | `(0, 0)` aligned to `DESIGN_ANCHOR=(113, 1197)` | `BootScene.ts` (`rahul-character`) → `RahulRig.ts` |
-| `public/assets/rahul-unified/rahul_arrow.png` | `733×75` | PNG / RGBA | Yes | `[4, 4, 728, 70]` | Nock `(7, 37)` (`0°` horizontal, straightened from `-3.234°`) | `BootScene.ts` (`rahul-arrow`) → `BowController.ts` & `ArrowManager.ts` |
-| `public/assets/rahul-unified/rahul_draw_fingers_fg.png` | `53×55` | PNG / RGBA | Yes | Full patch | Canvas offset `(488, 390)` on `1313×1198` | `BootScene.ts` (`rahul-fingers-fg`) → `RahulRig.ts` |
+| `public/assets/rahul-unified/rahul_arrow.png` | `706×75` | PNG / RGBA | Yes | `[4, 4, 701, 70]` | Nock `(7, 37.5)` (`0°` horizontal, straightened from `-3.234°`) | `BootScene.ts` (`rahul-arrow`) → `BowController.ts` & `ArrowManager.ts` |
+| `public/assets/rahul-unified/rahul_draw_fingers_fg.png` | `74×54` | PNG / RGBA | Yes | Full patch | Canvas offset `(490, 390)` on `1313×1198` | `BootScene.ts` (`rahul-fingers-fg`) → `RahulRig.ts` |
 | `public/assets/rahul-unified/manifest.json` | — | JSON | — | — | Exact source SHA-256 & all design-px anchors | Reference specification |
 
 *(Original files in `Images/` were not modified or overwritten.)*
@@ -65,9 +65,9 @@
   1. `characterImg` (`rahul-character`, `1313×1198`) — complete kneeling Rahul + bow + quiver with checkerboard, baked bowstring, and baked arrow removed and occluded crossings reconstructed.
   2. `bow.group` (`BowController`):
      - `stringGfx` — single `Phaser.GameObjects.Graphics` line (`5 px`, `0x2d1608`) from `BOW_TIP_TOP (814, 78)` → dynamic vertex → `BOW_TIP_BOTTOM (832, 880)`, snapping to `STRING_REST (823, 479)` on release.
-     - `arrowImg` — single nocked `rahul-arrow` (`origin=(7/733, 37/75)`) anchored at `DRAW_HAND_READY (526, 415.6)` at `ARROW_NATIVE_ANGLE (-3.234°)`, tilting subtly (`clamp(aimDelta * 0.12, ±0.075 rad)`) around the pinch point without ever detaching from the fingers, and hidden (`setNockedVisible(false)`) at `RELEASE`.
-  3. `fingersFgImg` (`rahul-fingers-fg`, `53×55` at `(488, 390)`) — pinching thumb/fingers rendered in front of the nock and bowstring vertex.
-- **Projectile (`ArrowManager.ts`):** Spawns pooled `"rahul-arrow"` (`733×75`) from `getReleasePoint(aim)` (`BOW_ARROW_REST = (996, 389)` + `130 * s` along aim) at the exact `RELEASE` transition.
+     - `arrowImg` — single nocked `rahul-arrow` (`origin=(7/706, 37.5/75)`) anchored at `DRAW_HAND_READY (556, 413.9)` at `ARROW_NATIVE_ANGLE (-3.234°)`, tilting subtly (`clamp(aimDelta * 0.12, ±0.075 rad)`) around the pinch point without ever detaching from the fingers, and hidden (`setNockedVisible(false)`) at `RELEASE`.
+  3. `fingersFgImg` (`rahul-fingers-fg`, `74×54` at `(490, 390)`) — pinching thumb/fingers rendered in front of the nock and bowstring vertex.
+- **Projectile (`ArrowManager.ts`):** Spawns pooled `"rahul-arrow"` (`706×75`) from `getReleasePoint(aim)` (`BOW_ARROW_REST = (996, 389)` + `130 * s` along aim) at the exact `RELEASE` transition.
 
 ---
 
@@ -81,10 +81,15 @@
 - **Test 5 (`test5_silhouette.png`):** Complete silhouette preserved.
 
 ### 5.2 Runtime & Automated Verification (run after final code edit)
-- **Unit tests (`npm test`):** **71/71 passed** across 9 test files (`vitest run`).
+- **Unit tests (`npm test`):** **80/80 passed** across 10 test files (`vitest run`).
 - **Typecheck & build (`npm run build`):** `tsc --noEmit && vite build` exited 0 (`dist/` built cleanly).
-- **100-shot rig stability (`node scripts/rig-stability.mjs`):** **PASS** — pose returns deterministically to `aim=0, wx=526, wy=415.6, release=0, state="READY"`; `page errors: none`. Captures inspected: `qa-screenshots/rig-ready.png`, `rig-draw.png`, `rig-release.png`, `rig-recover.png`, `aim_mid.png`, `aim_up_draw.png`, `aim_down_release.png`.
-- **Browser E2E (`node scripts/e2e-smoke.mjs`):** **20/20 checks passed** (desktop + mobile portrait, countdown, tap-anywhere shooting, ticker reveal, pause/resume, debug overlay `spawned=16 inCone=16 invalid=0`, 46-shot rapid stress `hits+misses=shotsFired`, game over, replay, zero page errors). Captures inspected: `qa-screenshots/02-countdown.png`, `03-gameplay.png`, `07-home-mobile.png`, `09-replay-mobile.png`.
+- **100-shot rig stability (`node scripts/rig-stability.mjs`):** **PASS** — pose returns deterministically to exact reference (`aim=0`, `wrist=ready`, `release=0`); `page errors: none`.
+- **Desktop & mobile runtime capture:** Verified live gameplay (`READY` and `RELEASE` states with nocked arrow hidden) at desktop (`1280×800`) and mobile (`390×844`) viewports with zero console/page errors and zero jaw/chin/thumb distortion.
+
+### 5.3 Desktop Jaw / Beard Regression Fix (Addendum)
+- **Symptom:** A dark vertical smear / blocky cutout appeared along Rahul's jaw, beard underside, and drawing thumb on desktop viewports (where `characterCanvasFrac: 0.54` renders the character larger, especially noticeable during `RELEASE` when the nocked arrow hides).
+- **Root Cause:** Commit `35f3171` manually smeared pixels below the jaw (`[526, 315, 642, 423]`) over an earlier `f_poly` cutout (`293accc`) that had clipped the bottom of the beard and thumb.
+- **Fix:** Regenerated `rahul_character.png`, `rahul_arrow.png`, `rahul_draw_fingers_fg.png`, and `manifest.json` cleanly from authoritative `Images/Rahul Gandhi in Archer Pose.png` with explicit jaw/beard contour protection, complete thumb preservation, clean upper-string inpainting across the beard, and dark-waistcoat-only reconstruction behind the fletching. Updated `CharacterLayout.ts` and `ArrowManager.ts` to match the updated `706×75` arrow and `(556, 413.9)` pinch anchor.
 
 ---
 
