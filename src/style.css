@@ -203,7 +203,7 @@ html, body {
   .diff-btn { padding: 7px 4px; }
   .diff-btn strong { font-size: 14.5px; }
   .btn-big { font-size: 18px; padding: 12px 20px; }
-  .home-links { flex-wrap: nowrap; gap: 4px; }
+  .home-links { flex-wrap: wrap; gap: 4px; }
   .home-links .btn { padding: 6px 6px; font-size: 12.5px; white-space: nowrap; }
   .home-best { font-size: 13px; }
   .home-panel .disclaimer { font-size: 10.5px; line-height: 1.35; }
@@ -233,7 +233,7 @@ html, body {
   .diff-btn { padding: 5px 4px; }
   .diff-btn small { display: none; }
   .btn-big { font-size: 18px; padding: 9px 20px; }
-  .home-links { flex-wrap: nowrap; }
+  .home-links { flex-wrap: wrap; }
   .home-links .btn { padding: 6px 8px; font-size: 13px; }
 }
 
@@ -241,8 +241,8 @@ html, body {
    corridor roomy. */
 @media (orientation: portrait) and (max-width: 640px) {
   #topbar { top: calc(6px + var(--safe-top)); }
-  .icon-btn { width: 40px; height: 40px; font-size: 17px; }
-  #hud { top: calc(52px + var(--safe-top)); gap: 4px; }
+  .icon-btn { width: 44px; height: 44px; font-size: 17px; }
+  #hud { top: calc(56px + var(--safe-top)); gap: 4px; }
   .hud-main { padding: 4px 8px; }
   .hud-value { font-size: clamp(15px, 4vw, 19px); }
   .hud-row2 { padding: 4px 10px; }
@@ -268,7 +268,7 @@ html, body {
 @media (max-height: 480px) {
   #topbar { top: calc(4px + var(--safe-top)); }
   #topbar-title { display: none; }
-  #hud { top: calc(38px + var(--safe-top)); gap: 3px; }
+  #hud { top: calc(52px + var(--safe-top)); gap: 3px; }
   .hud-label { font-size: 8px; }
   .hud-value { font-size: 15px; }
   .hud-row2 { padding: 3px 10px; }
@@ -299,6 +299,7 @@ html, body {
 .diff-btn.selected small { color: #5c3d00; }
 .home-meta { margin: 0; text-align: center; font-size: 12px; color: #bfdbfe; }
 .home-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px; }
+.home-links .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .home-best { text-align: center; font-weight: 800; color: var(--gold); font-size: 14px; }
 .disclaimer { margin: 0; font-size: 11px; line-height: 1.45; color: #aebfe0; text-align: center; }
 
@@ -309,6 +310,13 @@ html, body {
 .error-text { color: #fca5a5; font-size: 13px; margin: 0; }
 
 /* ---------- Countdown ---------- */
+.countdown-stack { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.countdown-difficulty {
+  text-align: center; font-size: clamp(12px, 2.8vw, 15px); font-weight: 800;
+  letter-spacing: .12em; text-transform: uppercase; color: #bcd3ff;
+  text-shadow: 0 1px 4px rgba(0,0,0,.8);
+}
+.countdown-cancel { pointer-events: auto; }
 #countdown-text {
   text-align: center; max-width: 92vw; padding: 0 12px;
   font-size: clamp(32px, 10.5vw, 108px); font-weight: 900; font-style: italic;
@@ -319,12 +327,16 @@ html, body {
 
 /* ---------- Pause / Results ---------- */
 .pause-remaining { margin: 0; font-size: 18px; font-weight: 800; color: var(--gold); }
+.pause-stats { margin: 0; font-size: 13px; font-weight: 700; color: #bcd3ff; }
+.pause-utility { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 2px; }
+.pause-utility .btn { flex: 1; }
 .confirm-text { margin: 0; font-size: 14px; color: #fecaca; display: flex; flex-direction: column; gap: 8px; }
 .confirm-text span { display: flex; gap: 8px; justify-content: center; }
 .results-title { color: var(--gold) !important; }
 .new-best { margin: 0; font-weight: 900; color: #4ade80; letter-spacing: .06em; animation: tick-pop .5s ease-out; }
 .results-score-label { font-size: 11px; letter-spacing: .2em; color: #bcd3ff; }
 .results-score { font-size: clamp(44px, 12vw, 68px); font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.35); }
+.results-difficulty { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #bcd3ff; }
 .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
 .results-grid > div { background: rgba(255,255,255,.07); border: 1px solid var(--panel-border); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; }
 .r-label { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #bcd3ff; }
