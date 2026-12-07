@@ -101,12 +101,19 @@ export class AppController {
       else {
         scene.closeReveal();
         scene.goHome();
+        this.startMenuMusicFromGesture();
       }
     });
 
     click("btn-resume", () => this.sceneRef()?.resumeGame());
-    click("btn-home-pause", () => this.sceneRef()?.goHome());
-    click("btn-home-results", () => this.sceneRef()?.goHome());
+    click("btn-home-pause", () => {
+      this.sceneRef()?.goHome();
+      this.startMenuMusicFromGesture();
+    });
+    click("btn-home-results", () => {
+      this.sceneRef()?.goHome();
+      this.startMenuMusicFromGesture();
+    });
     click("btn-restart-pause", () => {
       $("pause-confirm").classList.remove("hidden-screen");
     });
@@ -151,11 +158,14 @@ export class AppController {
     }
     const onFirstGesture = () => {
       this.syncMenuMusic();
-      document.removeEventListener("pointerdown", onFirstGesture, true);
-      document.removeEventListener("keydown", onFirstGesture, true);
     };
-    document.addEventListener("pointerdown", onFirstGesture, true);
-    document.addEventListener("keydown", onFirstGesture, true);
+    // Some browsers (mobile Safari, in-app webviews) only treat
+    // click/touchend as a valid gesture for audio, not pointerdown, so
+    // listen for all of them. syncMenuMusic() is a no-op once playing.
+    document.addEventListener("pointerdown", onFirstGesture, { capture: true, passive: true });
+    document.addEventListener("keydown", onFirstGesture, { capture: true });
+    document.addEventListener("click", onFirstGesture, { capture: true });
+    document.addEventListener("touchend", onFirstGesture, { capture: true, passive: true });
 
 
     document.addEventListener("keydown", (e) => this.onKeyDown(e));
@@ -677,6 +687,17 @@ export class AppController {
 
   private pauseMenuMusic(): void {
     if (this.menuMusic && !this.menuMusic.paused) this.menuMusic.pause();
+  }
+
+  /**
+   * Start playback directly from a "Main menu" click. Strict mobile
+   * browsers only honour play() called inside the gesture handler, not from
+   * a later scene state-change callback.
+   */
+  private startMenuMusicFromGesture(): void {
+    if (!this.audioEnabled || !this.menuMusic) return;
+    this.menuMusic.volume = 0.35;
+    void this.menuMusic.play().catch(() => undefined);
   }
 
   // ------------------------------------------------------------------ sound
