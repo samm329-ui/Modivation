@@ -18,10 +18,11 @@
       property="og:description"
       content="Free 60-second browser archery arcade & political satire. Tap anywhere, fire ballistic arrows at Modi-face balloons, and reveal sourced promises vs controversies. Unofficial parody."
     />
-    <meta property="og:image" content="social-preview.png" />
+    <meta property="og:image" content="https://modivation.vercel.app/social-preview.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta property="og:image:alt" content="Modi Promise Pop gameplay: the archer aims at Modi-face balloons over the Parliament lawn" />
+    <meta property="og:url" content="https://modivation.vercel.app/" />
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Modi Promise Pop — Burst the Balloons. Reveal the Promises." />
@@ -29,7 +30,8 @@
       name="twitter:description"
       content="Free 60-second browser archery arcade & political satire. Tap anywhere, pop the balloons, reveal the promises. Unofficial parody."
     />
-    <meta name="twitter:image" content="social-preview.png" />
+    <meta name="twitter:image" content="https://modivation.vercel.app/social-preview.png" />
+    <link rel="canonical" href="https://modivation.vercel.app/" />
     <title>Modi Promise Pop — Political Satire Arcade Game</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='26' rx='20' ry='24' fill='%23f97316'/%3E%3Ccircle cx='25' cy='20' r='3' fill='%23fff'/%3E%3Ccircle cx='39' cy='20' r='3' fill='%23fff'/%3E%3Cpath d='M32 50 q-4 6 0 12' stroke='%23f97316' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
   </head>
@@ -40,7 +42,7 @@
 
       <!-- Main-menu music: loops on the home screen, starts after the first
            user interaction (browser autoplay policy) and follows the sound toggle. -->
-      <audio id="menu-music" src="audio/menu-music.mp3" loop preload="metadata"></audio>
+      <audio id="menu-music" src="audio/menu-music.mp3" loop preload="auto"></audio>
 
       <!-- ============ TOP BAR (always available controls) ============ -->
       <header id="topbar" class="hidden-screen">
@@ -71,7 +73,7 @@
           </div>
           <div class="hud-sep"></div>
           <div class="hud-cell">
-            <span class="hud-label">🎈 Escaped</span>
+            <span class="hud-label" title="Balloons that floated away before you hit them. No points lost, no combo reset.">🎈 Escaped</span>
             <span id="hud-escaped" class="hud-value">0</span>
           </div>
         </div>
@@ -150,7 +152,11 @@
 
       <!-- ============ COUNTDOWN ============ -->
       <section id="screen-countdown" class="overlay center-overlay pointer-none hidden-screen" aria-live="assertive">
-        <div id="countdown-text">GET READY!</div>
+        <div class="countdown-stack">
+          <div id="countdown-difficulty" class="countdown-difficulty">Normal difficulty · 60 seconds</div>
+          <div id="countdown-text">GET READY!</div>
+          <button id="btn-countdown-cancel" class="btn btn-ghost btn-small countdown-cancel" type="button">Cancel</button>
+        </div>
       </section>
 
       <!-- ============ PAUSE ============ -->
@@ -158,13 +164,24 @@
         <div class="dialog-card panel">
           <h2>⏸ GAME PAUSED</h2>
           <p id="pause-remaining" class="pause-remaining">00:32 remaining</p>
+          <p id="pause-stats" class="pause-stats">Score 0 · 0 hits · 0% accuracy</p>
           <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
           <button id="btn-restart-pause" class="btn btn-secondary" type="button">Restart game</button>
           <button id="btn-home-pause" class="btn btn-ghost" type="button">Main menu</button>
+          <div class="pause-utility">
+            <button id="btn-howto-pause" class="btn btn-ghost btn-small" type="button">How to play</button>
+            <button id="btn-sound-pause" class="btn btn-ghost btn-small" type="button" aria-pressed="true">🔊 Sound on</button>
+          </div>
           <p id="pause-confirm" class="confirm-text hidden-screen">Restart and lose this run's progress?
             <span>
               <button id="btn-restart-confirm" class="btn btn-danger btn-small" type="button">Yes, restart</button>
               <button id="btn-restart-cancel" class="btn btn-ghost btn-small" type="button">Keep playing</button>
+            </span>
+          </p>
+          <p id="home-confirm" class="confirm-text hidden-screen">Leave this run? Your progress will be lost.
+            <span>
+              <button id="btn-home-confirm" class="btn btn-danger btn-small" type="button">Yes, leave</button>
+              <button id="btn-home-cancel" class="btn btn-ghost btn-small" type="button">Keep playing</button>
             </span>
           </p>
         </div>
@@ -177,6 +194,7 @@
           <p id="results-newbest" class="new-best hidden-screen">★ NEW PERSONAL BEST! ★</p>
           <div class="results-score-label">TOTAL SCORE</div>
           <div id="results-score" class="results-score">0</div>
+          <div id="results-difficulty" class="results-difficulty">Difficulty · Normal · 2× score</div>
           <div class="results-grid">
             <div><span class="r-label">Successful hits</span><strong id="results-hits">0</strong></div>
             <div><span class="r-label">Missed shots</span><strong id="results-misses">0</strong></div>
@@ -193,6 +211,7 @@
           </div>
           <button id="btn-again" class="btn btn-primary btn-big" type="button">↻ PLAY AGAIN</button>
           <button id="btn-share" class="btn btn-secondary" type="button">⤴ Share your score</button>
+          <button id="btn-save-card" class="btn btn-ghost" type="button">⤓ Save score card</button>
           <p id="share-feedback" class="share-feedback" role="status"></p>
           <button id="btn-home-results" class="btn btn-ghost" type="button">Main menu</button>
         </div>
@@ -211,7 +230,8 @@
             <li><strong>🎈 Tap anywhere to shoot</strong><br />Rahul fires a ballistic arrow toward your tap point (up to 45° above horizontal). No homing — lead moving balloons, and empty-sky taps count as misses!</li>
             <li><strong>💥 Burst the balloons</strong><br />Every successful hit reveals a documented political commitment or a clearly-labelled current controversy. A short text ticker shows what was revealed — full sources are on the About &amp; Sources screen.</li>
             <li><strong>🔥 Build combos</strong><br />3 hits in a row = ×2, 6 = ×3, 10 = ×5. A miss or 2.5s without a hit resets the combo. Escaped balloons are counted separately.</li>
-            <li><strong>⏱ Beat the clock</strong><br />Score as many points as possible in 60 seconds. Balloons get faster as time runs out.</li>
+            <li><strong>⏱ Beat the clock</strong><br />Score as many points as possible in 60 seconds. Balloons get faster as time runs out. Harder difficulties are harder but each hit scores 2× or 3×.</li>
+            <li><strong>🎈 Escaped balloons</strong><br />Balloons that float away before you hit them are counted as escaped. They cost no points and don't break your combo.</li>
           </ol>
           <p class="sheet-small">Desktop keys: <kbd>Space</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> mute · <kbd>Esc</kbd> menu.</p>
           <button id="btn-howto-close" class="btn btn-primary" type="button">Let's play</button>
@@ -224,13 +244,16 @@
           <h2>My statistics <span class="sheet-small">(this device only)</span></h2>
           <div class="results-grid">
             <div><span class="r-label">Best score</span><strong id="stats-best">0</strong></div>
+            <div><span class="r-label">Best · Easy</span><strong id="stats-best-easy">0</strong></div>
+            <div><span class="r-label">Best · Normal</span><strong id="stats-best-normal">0</strong></div>
+            <div><span class="r-label">Best · Hard</span><strong id="stats-best-hard">0</strong></div>
             <div><span class="r-label">Best accuracy</span><strong id="stats-accuracy">0%</strong></div>
             <div><span class="r-label">Highest combo</span><strong id="stats-combo">×1</strong></div>
             <div><span class="r-label">Games played</span><strong id="stats-games">0</strong></div>
             <div><span class="r-label">Total hits</span><strong id="stats-hits">0</strong></div>
             <div><span class="r-label">Total misses</span><strong id="stats-misses">0</strong></div>
             <div><span class="r-label">Total escaped</span><strong id="stats-escaped">0</strong></div>
-            <div><span class="r-label">Favourite difficulty</span><strong id="stats-diff">Normal</strong></div>
+            <div><span class="r-label">Last difficulty</span><strong id="stats-diff">Normal</strong></div>
           </div>
           <p class="sheet-small">Stored locally in your browser (LocalStorage). No account, no tracking, nothing leaves this device.</p>
           <button id="btn-stats-close" class="btn btn-primary" type="button">Close</button>
