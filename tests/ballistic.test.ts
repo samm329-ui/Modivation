@@ -40,7 +40,7 @@ describe("ballistic launch solver", () => {
   });
 
   it("gravity constant is the tuned gameplay value", () => {
-    expect(GRAVITY).toBe(1300);
+    expect(GRAVITY).toBe(1050);
   });
 
   it("swept segment catches a fast arrow crossing a small balloon", () => {
