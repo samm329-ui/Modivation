@@ -66,7 +66,12 @@ export const FINGERS_FG = {
   height: 55,
 } as const;
 
-/** Permitted aiming cone, relative to horizontal-right (radians). */
-export const AIM_MIN = -0.698;
-export const AIM_MAX = 0.698;
+/**
+ * Permitted aiming envelope, relative to horizontal-right (radians,
+ * screen coords): horizontal (0) up to 45° elevation. Matches the frozen
+ * ConeGeometry shooting envelope — the unified rig's aim tilt stays subtle
+ * at steep elevations, so 45° is the practical hard limit.
+ */
+export const AIM_MIN = -0.785398;
+export const AIM_MAX = 0;
 export const AIM_READY = 0;
