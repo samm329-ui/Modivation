@@ -23,17 +23,17 @@
         1068,
         1197
       ],
-      "notes": "Approved original illustration with checkerboard, baked-in bowstring, and baked-in arrow removed and occluded crossings reconstructed."
+      "notes": "Approved original illustration with checkerboard, baked-in bowstring, and baked-in arrow removed; jaw, beard, and drawing thumb preserved cleanly."
     },
     "arrow": {
       "file": "rahul_arrow.png",
       "size": [
-        733,
+        706,
         75
       ],
       "nock_px": [
         7,
-        37.0
+        37.5
       ],
       "native_angle_deg": -3.234,
       "notes": "Authoritative single arrow extracted from original illustration and straightened to 0 deg."
@@ -41,11 +41,11 @@
     "draw_fingers_fg": {
       "file": "rahul_draw_fingers_fg.png",
       "size": [
-        53,
-        55
+        74,
+        54
       ],
       "canvas_offset": [
-        488,
+        490,
         390
       ],
       "notes": "Foreground pinching thumb & fingers rendered in front of nocked arrow and bowstring."
@@ -69,12 +69,12 @@
       389
     ],
     "draw_pinch_ready": [
-      526,
-      415.6
+      556.0,
+      413.9
     ],
     "draw_pinch_pulled": [
-      512,
-      416.4
+      551.0,
+      414.2
     ],
     "string_rest_center": [
       823,
