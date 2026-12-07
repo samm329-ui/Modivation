@@ -4,9 +4,9 @@ import { BASE_POINTS, multiplierForStreak } from "../config/GameConfig";
  * Pure scoring/statistics logic (no Phaser, no DOM) — fully unit-tested.
  *
  * Rules (extended spec §4, §8):
- * - Successful hit: streak +1 first, award = BASE * multiplier(streak).
+ * - Successful hit: streak +1 first, award = BASE * combo multiplier * difficulty multiplier.
  * - Missed shot: combo resets, no points deducted.
- * - Escaped balloon: recorded separately, combo resets, no points deducted.
+ * - Escaped balloon: recorded separately, combo does NOT reset (correction pass), no points deducted.
  * - Empty-space tap: no shot is fired, so nothing is recorded here.
  * - accuracy = hits / shotsFired * 100 (0 shots -> 0, never NaN).
  */
@@ -67,12 +67,12 @@ export class ScoreManager {
   }
 
   /** Returns points awarded. Idempotency (once per balloon) is enforced by callers. */
-  registerHit(nowMs: number, isControversy = false): number {
+  registerHit(nowMs: number, isControversy = false, difficultyMultiplier = 1): number {
     const s = this.stats;
     s.hits += 1;
     s.streak += 1;
     const mult = multiplierForStreak(s.streak);
-    const award = BASE_POINTS * mult;
+    const award = BASE_POINTS * mult * Math.max(1, difficultyMultiplier);
     s.score += award;
     if (mult > s.highestCombo) s.highestCombo = mult;
     this.lastHitAtMs = nowMs;
