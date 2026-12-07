@@ -1,7 +1,8 @@
 import type Phaser from "phaser";
 import {
-  cardKicker,
+  toPoliticalReveal,
   type PoliticalCard,
+  type PoliticalReveal,
 } from "../data/political-content";
 import type { Difficulty } from "../game/config/GameConfig";
 import type { SceneHooks, HudSnapshot, RunResult } from "../game/GameBridge";
@@ -43,6 +44,7 @@ export class AppController {
   private countdownTimers: number[] = [];
   private state: GameState = "HOME";
   private readonly rigTest: boolean;
+  private menuMusic: HTMLAudioElement | null = null;
 
   constructor(private getScene: () => GameScene | null) {
     this.rigTest = new URLSearchParams(location.search).has("rigtest");
@@ -76,7 +78,10 @@ export class AppController {
   // ------------------------------------------------------------------- DOM
   private bind(): void {
     const click = (id: string, fn: () => void) => {
-      $(id).addEventListener("click", () => {
+      const el = $(id);
+      el.addEventListener("pointerdown", (e) => e.stopPropagation());
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
         this.unlockAudio();
         fn();
       });
@@ -134,10 +139,32 @@ export class AppController {
     click("btn-stats-close", () => this.hide("screen-stats"));
     click("btn-loading-retry", () => location.reload());
 
+    // Main-menu music: HTMLAudioElement is separate from the Web Audio SFX,
+    // but follows the same sound preference.
+    this.menuMusic = document.getElementById("menu-music") as HTMLAudioElement | null;
+    if (this.menuMusic) {
+      this.menuMusic.loop = true;
+      this.menuMusic.volume = 0.35;
+      // Try right away: the browser allows this for returning visitors (or
+      // when autoplay is permitted); otherwise the first gesture starts it.
+      void this.menuMusic.play().catch(() => undefined);
+    }
+    const onFirstGesture = () => {
+      this.syncMenuMusic();
+      document.removeEventListener("pointerdown", onFirstGesture, true);
+      document.removeEventListener("keydown", onFirstGesture, true);
+    };
+    document.addEventListener("pointerdown", onFirstGesture, true);
+    document.addEventListener("keydown", onFirstGesture, true);
+
 
     document.addEventListener("keydown", (e) => this.onKeyDown(e));
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) return;
+      if (!document.hidden) {
+        this.syncMenuMusic();
+        return;
+      }
+      this.pauseMenuMusic();
       this.cancelCountdown();
       const scene = this.sceneRef();
       if (!scene) return;
@@ -254,6 +281,10 @@ export class AppController {
   // ------------------------------------------------------------ state -> UI
   private onStateChange(state: GameState): void {
     this.state = state;
+    // On the home screen the overlay covers the top bar; lift it so the
+    // sound/music button stays clickable there.
+    $("topbar").classList.toggle("topbar-front", state === "HOME");
+    this.syncMenuMusic();
     const scene = this.sceneRef();
     if (state === "HOME") {
       this.hide("hud");
@@ -262,6 +293,8 @@ export class AppController {
       this.hideTicker(true);
       this.hide("combo-flash");
       $("btn-pause").classList.add("hidden-screen");
+      $("btn-home-top").classList.add("topbar-ghost");
+      $("topbar-title").classList.add("topbar-ghost");
       if (!this.rigTest) this.show("screen-home");
       this.refreshHomeBest();
     } else if (state === "COUNTDOWN") {
@@ -270,12 +303,16 @@ export class AppController {
       this.hide("screen-pause");
       this.show("hud");
       $("btn-pause").classList.add("hidden-screen");
+      $("btn-home-top").classList.remove("topbar-ghost");
+      $("topbar-title").classList.remove("topbar-ghost");
     } else if (state === "PLAYING") {
       this.hide("screen-home");
       this.hide("screen-pause");
       this.hide("screen-gameover");
       this.hide("screen-countdown");
       this.show("hud");
+      $("btn-home-top").classList.remove("topbar-ghost");
+      $("topbar-title").classList.remove("topbar-ghost");
       if (!this.rigTest) $("btn-pause").classList.remove("hidden-screen");
     } else if (state === "PAUSED") {
       this.hide("pause-confirm");
@@ -287,6 +324,8 @@ export class AppController {
       this.hide("hud");
       this.hideTicker(true);
       $("btn-pause").classList.add("hidden-screen");
+      $("btn-home-top").classList.remove("topbar-ghost");
+      $("topbar-title").classList.remove("topbar-ghost");
       this.show("screen-gameover");
       void scene;
     }
@@ -328,42 +367,86 @@ export class AppController {
   }
 
   // ----------------------------------------------------------------- reveal
-  // Correction pass: reveals are a compact text ticker only — no panel,
-  // no card, no sheet in gameplay. Full sourced explanations live on the
-  // About & Sources screen.
+  // Compact two-line reveal ticker only — no panel, no card, no sheet in
+  // gameplay. Sequential queue preserves rapid hits without overlap.
   private tickerTimer: number | null = null;
   private tickerHideTimer: number | null = null;
+  private revealQueue: PoliticalCard[] = [];
+  private sessionReveals: PoliticalReveal[] = [];
+  private tickerShowing = false;
+
+  getSessionReveals(): readonly PoliticalReveal[] {
+    return this.sessionReveals;
+  }
 
   private onReveal(card: PoliticalCard): void {
     this.lastCard = card;
-    const isControversy = card.type === "current_controversy";
+    this.sessionReveals.push(toPoliticalReveal(card));
+    this.revealQueue.push(card);
+    if (!this.tickerShowing) this.pumpRevealQueue();
+  }
+
+  private pumpRevealQueue(): void {
+    if (this.state === "HOME" || this.state === "GAME_OVER") {
+      this.revealQueue = [];
+      this.tickerShowing = false;
+      return;
+    }
+    const next = this.revealQueue.shift();
+    if (!next) {
+      this.tickerShowing = false;
+      return;
+    }
+    this.tickerShowing = true;
+    const reveal = toPoliticalReveal(next);
+    const isControversy = next.type === "current_controversy";
     const kicker = $("ticker-kicker");
-    kicker.textContent = `${cardKicker(card)} \u00b7 ${card.sourceYear}`;
+    const compactLabel =
+      window.innerWidth < 520
+        ? (isControversy ? "CONTROVERSY" : "PROMISE")
+        : reveal.category;
+    kicker.textContent = `${compactLabel} \u00b7 ${reveal.year} \u2014 ${reveal.title}`;
     kicker.className = isControversy ? "st-controversy" : "";
-    const text = `${card.title}: ${card.shortLine}`;
-    $("ticker-text").textContent = text.length > 180 ? `${text.slice(0, 177)}\u2026` : text;
+    $("ticker-text").textContent = reveal.shortGameplayText;
+
     const ticker = $("reveal-ticker");
     ticker.classList.remove("hidden-screen");
-    // Restart fade-in even if a previous reveal is still showing.
     ticker.classList.remove("visible");
     void ticker.offsetWidth;
     ticker.classList.add("visible");
+
     if (this.tickerTimer !== null) window.clearTimeout(this.tickerTimer);
     if (this.tickerHideTimer !== null) window.clearTimeout(this.tickerHideTimer);
+
+    const dwellMs = this.revealQueue.length > 0 ? 1700 : 2800;
     this.tickerTimer = window.setTimeout(() => {
       ticker.classList.remove("visible");
-      this.tickerHideTimer = window.setTimeout(() => this.hideTicker(), 380);
-    }, 3000);
+      this.tickerHideTimer = window.setTimeout(() => {
+        if (this.revealQueue.length > 0) {
+          this.pumpRevealQueue();
+        } else {
+          ticker.classList.add("hidden-screen");
+          this.tickerShowing = false;
+        }
+      }, 280);
+    }, dwellMs);
   }
 
   private hideTicker(instant = false): void {
     if (this.tickerTimer !== null) window.clearTimeout(this.tickerTimer);
     if (this.tickerHideTimer !== null) window.clearTimeout(this.tickerHideTimer);
+    if (instant) {
+      this.revealQueue = [];
+      this.tickerShowing = false;
+    }
     const ticker = document.getElementById("reveal-ticker");
     if (!ticker) return;
     ticker.classList.remove("visible");
     if (instant) ticker.classList.add("hidden-screen");
-    else this.tickerHideTimer = window.setTimeout(() => ticker.classList.add("hidden-screen"), 380);
+    else this.tickerHideTimer = window.setTimeout(() => {
+      ticker.classList.add("hidden-screen");
+      this.tickerShowing = false;
+    }, 280);
   }
 
   // -------------------------------------------------------- debug overlay
@@ -378,7 +461,7 @@ export class AppController {
     if (enabled) {
       this.refreshDebug();
       if (this.debugTimer === null) {
-        this.debugTimer = window.setInterval(() => this.refreshDebug(), 400);
+        this.debugTimer = window.setInterval(() => this.refreshDebug(), 250);
       }
     } else if (this.debugTimer !== null) {
       window.clearInterval(this.debugTimer);
@@ -393,11 +476,12 @@ export class AppController {
     if (!el || !scene) return;
     const d = scene.getDebugStats();
     el.textContent = [
-      `state=${d.state} balloons=${d.activeBalloons} queued=${d.queuedShots} busy=${d.animatorBusy}`,
-      `spawned=${d.spawned} inCone=${d.inCone} invalid=${d.invalidSpawns}`,
-      `avgZone=${d.avgZoneMs}ms avgProj=${d.avgProjMs}ms maxArrows=${d.maxArrows}`,
+      `state=${d.state} active=${d.activeBalloons} visible=${d.visibleBalloons} queued=${d.queuedShots} busy=${d.animatorBusy}`,
+      `spawnX=${d.lastSpawnX} spawnY=${d.lastSpawnY} entryY=${d.configuredEntryY} vel=(${d.balloonVx},${d.balloonVy})`,
+      `bearing=${d.currentBearingDeg}° maxBearing=${d.maxBearingDeg}° targetable=${d.targetable} visMs=${d.timeFullyVisibleMs}`,
+      `origin=${d.releaseOrigin} proj=${d.projectilePos} lastShot=${d.lastShotResult}`,
+      `spawned=${d.spawned} inCone=${d.inCone} invalid=${d.invalidSpawns} avgZone=${d.avgZoneMs}ms avgProj=${d.avgProjMs}ms`,
       `hits=${d.hits} misses=${d.misses} escaped=${d.escaped} shots=${d.shots} streak=${d.streak}`,
-      `comboResets miss=${d.comboResetMiss} timeout=${d.comboResetTimeout}`,
     ].join("\n");
   }
 
@@ -428,6 +512,7 @@ export class AppController {
   private startRun(): void {
     const scene = this.sceneRef();
     if (!scene) return;
+    this.sessionReveals = [];
     this.hide("screen-pause");
     this.hide("screen-gameover");
     this.hideTicker(true);
@@ -568,6 +653,32 @@ export class AppController {
       s.preferredDifficulty[0].toUpperCase() + s.preferredDifficulty.slice(1);
   }
 
+  // ------------------------------------------------------------------ music
+  /**
+   * Background song for the main menu only. Browsers only allow audible
+   * playback after a user gesture, so it starts on the first tap/key press
+   * on the home screen; the sound toggle (🔊 / M) turns it off/on.
+   */
+  private ensureMenuMusicPlaying(): void {
+    if (!this.audioEnabled || document.hidden) return;
+    if (!this.menuMusic || !this.menuMusic.paused) return;
+    void this.menuMusic.play().catch(() => undefined);
+  }
+
+  private syncMenuMusic(): void {
+    if (!this.menuMusic) return;
+    if (this.state !== "HOME") {
+      this.pauseMenuMusic();
+      return;
+    }
+    this.menuMusic.volume = 0.35;
+    this.ensureMenuMusicPlaying();
+  }
+
+  private pauseMenuMusic(): void {
+    if (this.menuMusic && !this.menuMusic.paused) this.menuMusic.pause();
+  }
+
   // ------------------------------------------------------------------ sound
   private syncSoundButton(): void {
     const btn = $("btn-sound");
@@ -586,6 +697,9 @@ export class AppController {
     if (next) {
       scene?.audio.unlock();
       scene?.audio.click();
+      this.syncMenuMusic();
+    } else {
+      this.pauseMenuMusic();
     }
   }
 }
