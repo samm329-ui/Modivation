@@ -25,11 +25,25 @@ export type DeliveryStatus =
 
 export type ReviewStatus = "draft" | "under_review" | "verified" | "expired" | "rejected";
 
+export interface PoliticalReveal {
+  title: string;
+  category: string;
+  year: number;
+  shortGameplayText: string;
+  fullExplanation: string;
+  deliveryStatus: string;
+  sourceUrl: string;
+}
+
 export interface PoliticalCard {
   id: string;
   type: PoliticalContentType;
   /** Full display title, e.g. "33% Women's Reservation" */
   title: string;
+  /** Concise title for 2-line in-game reveal heading. */
+  gameplayTitle?: string;
+  /** Concise single-line gameplay summary (never truncated, no repeated category/year). */
+  shortGameplayText?: string;
   /** One-line, neutral summary for the 2-line in-game reveal (max ~120 chars). */
   shortLine: string;
   /** What was originally committed / what the controversy is about. */
@@ -72,6 +86,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "womens-reservation",
     type: "manifesto_promise",
     title: "33% Women's Reservation",
+    gameplayTitle: "Women's Reservation",
+    shortGameplayText: "Law passed in 2023; election rollout still pending.",
     shortLine:
       "33% reservation for women in Parliament and assemblies was promised in 2014; a law passed in 2023, but it has not yet taken effect in elections.",
     originalCommitment:
@@ -99,6 +115,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "black-money",
     type: "manifesto_promise",
     title: "Black Money Recovery",
+    gameplayTitle: "Black Money",
+    shortGameplayText: "SIT & 2015 Act passed; recovery unquantified.",
     shortLine:
       "The 2014 manifesto promised action on foreign undisclosed assets; institutions and laws were created, but a total recovery figure remains unquantified.",
     originalCommitment:
@@ -126,6 +144,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "employment",
     type: "manifesto_promise",
     title: "Employment & Job Creation",
+    gameplayTitle: "Jobs & Employment",
+    shortGameplayText: "Broad manifesto pledge; job outcomes remain disputed.",
     shortLine:
       "The 2014 manifesto prioritised job creation — the often-quoted '2 crore jobs a year' figure does not appear in the manifesto text. Job outcomes remain disputed.",
     originalCommitment:
@@ -153,6 +173,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "farmers-profitability",
     type: "manifesto_promise",
     title: "Farmers' Profitability",
+    gameplayTitle: "Farm Profitability",
+    shortGameplayText: "50% over cost pledged; formula remains disputed.",
     shortLine:
       "The 2014 manifesto promised to raise agricultural profitability by at least 50% over production costs; how this was measured remains disputed.",
     originalCommitment:
@@ -179,6 +201,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "doubling-farmers-income",
     type: "campaign_commitment",
     title: "Doubling Farmers' Income by 2022",
+    gameplayTitle: "Double Farm Income",
+    shortGameplayText: "2022 target passed; real gains remain disputed.",
     shortLine:
       "Doubling farm income by 2022 was announced in 2016 (not in the 2014 manifesto). The target year has passed; the outcome is assessed differently by different data.",
     originalCommitment:
@@ -207,6 +231,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "clean-ganga",
     type: "manifesto_promise",
     title: "Clean Ganga — 'Har Har Gange'",
+    gameplayTitle: "Clean Ganga",
+    shortGameplayText: "Namami Gange began in 2015; cleanup continues.",
     shortLine:
       "River cleaning featured in the 2014 campaign; the Namami Gange programme began in 2015 and work continues, with water-quality outcomes still assessed.",
     originalCommitment:
@@ -233,6 +259,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "national-agriculture-market",
     type: "manifesto_promise",
     title: "National Agriculture Market",
+    gameplayTitle: "Farm Market (eNAM)",
+    shortGameplayText: "eNAM launched 2016; most trade stays offline.",
     shortLine:
       "A national farm market was in the 2014 manifesto; the eNAM platform launched in 2016. Whether it transformed farm-gate prices is assessed separately.",
     originalCommitment:
@@ -259,6 +287,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "smart-cities",
     type: "manifesto_promise",
     title: "Smart Cities",
+    gameplayTitle: "100 Smart Cities",
+    shortGameplayText: "Launched in 2015; city delivery remains uneven.",
     shortLine:
       "100 smart cities were promised in the 2014 campaign; the Smart Cities Mission launched in 2015, with projects delivered unevenly across cities.",
     originalCommitment:
@@ -285,6 +315,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "bullet-train",
     type: "manifesto_promise",
     title: "Bullet Train / High-Speed Rail",
+    gameplayTitle: "High-Speed Rail",
+    shortGameplayText: "Mumbai–Ahmedabad rail still under construction.",
     shortLine:
       "High-speed rail corridors were in the 2014 manifesto; the Mumbai–Ahmedabad bullet train project was sanctioned in 2015 and remains under construction.",
     originalCommitment:
@@ -312,6 +344,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "housing-for-all",
     type: "manifesto_promise",
     title: "Housing for All",
+    gameplayTitle: "Housing for All",
+    shortGameplayText: "PMAY scaled since 2015; urban deadline extended.",
     shortLine:
       "Housing for All was a 2014 manifesto commitment; the PMAY programme launched in 2015 has sanctioned and completed houses on a large scale, with the urban target extended.",
     originalCommitment:
@@ -339,6 +373,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "achhe-din",
     type: "campaign_commitment",
     title: "Achhe Din (Good Days)",
+    gameplayTitle: "Achhe Din Slogan",
+    shortGameplayText: "2014 campaign slogan; not a single pledge.",
     shortLine:
       "'Achhe Din' was the defining 2014 campaign slogan — a broad promise of better times, not a single measurable pledge. Here it is, labelled as a slogan.",
     originalCommitment:
@@ -361,6 +397,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "lokpal",
     type: "manifesto_promise",
     title: "Lokpal & Anti-Corruption",
+    gameplayTitle: "Lokpal Institution",
+    shortGameplayText: "Appointed in 2019 after delay; impact still debated.",
     shortLine:
       "A strong Lokpal featured in the 2014 manifesto; the Lokpal was finally appointed in 2019, years after the law passed, and its functioning is debated.",
     originalCommitment:
@@ -388,6 +426,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "digital-india",
     type: "manifesto_promise",
     title: "Digital India",
+    gameplayTitle: "Digital India",
+    shortGameplayText: "Platforms expanded; access gaps still debated.",
     shortLine:
       "Digital infrastructure was a 2014 manifesto theme; the Digital India programme launched in 2015 and digital public infrastructure has since expanded widely.",
     originalCommitment:
@@ -414,6 +454,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "make-in-india",
     type: "campaign_commitment",
     title: "Make in India",
+    gameplayTitle: "Make in India",
+    shortGameplayText: "Launched 2014; manufacturing GDP share debated.",
     shortLine:
       "'Make in India' launched in September 2014 to boost manufacturing. Manufacturing's share of the economy has been debated ever since.",
     originalCommitment:
@@ -440,6 +482,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "swachh-bharat",
     type: "manifesto_promise",
     title: "Swachh Bharat (Clean India)",
+    gameplayTitle: "Swachh Bharat",
+    shortGameplayText: "ODF declared 2019; sustained usage varies.",
     shortLine:
       "Sanitation featured in the 2014 manifesto; the Swachh Bharat Mission launched in October 2014 and India declared itself open-defecation-free in 2019.",
     originalCommitment:
@@ -467,6 +511,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "ram-temple",
     type: "manifesto_promise",
     title: "Ram Temple at Ayodhya",
+    gameplayTitle: "Ram Temple, Ayodhya",
+    shortGameplayText: "2019 court ruling; consecrated in Jan 2024.",
     shortLine:
       "The 2014 manifesto promised to explore constitutional means for a Ram temple at Ayodhya. The Supreme Court ruled in 2019 and the temple was consecrated in 2024.",
     originalCommitment:
@@ -493,6 +539,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "one-rank-one-pension",
     type: "manifesto_promise",
     title: "One Rank One Pension (OROP)",
+    gameplayTitle: "OROP for Veterans",
+    shortGameplayText: "Modified scheme from 2015; parity formula disputed.",
     shortLine:
       "OROP for veterans was promised in 2014; a modified scheme was implemented from 2015, and veterans' groups continue to dispute its adequacy.",
     originalCommitment:
@@ -520,6 +568,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "controversy-electoral-bonds",
     type: "current_controversy",
     title: "Electoral Bonds",
+    gameplayTitle: "Electoral Bonds",
+    shortGameplayText: "Struck down by Supreme Court in Feb 2024.",
     shortLine:
       "Current controversy (2018–2024): anonymous election funding via electoral bonds. The Supreme Court struck the scheme down in February 2024.",
     originalCommitment:
@@ -547,6 +597,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "controversy-manipur",
     type: "current_controversy",
     title: "Manipur Violence & Accountability",
+    gameplayTitle: "Manipur Violence",
+    shortGameplayText: "2023 conflict; relief & justice contested.",
     shortLine:
       "Current controversy (2023 onwards): ethnic violence in Manipur killed hundreds according to official and media reports; security, accountability and rehabilitation remain contested.",
     originalCommitment:
@@ -573,6 +625,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "controversy-data-protection",
     type: "current_controversy",
     title: "Data Protection & Privacy",
+    gameplayTitle: "Data Protection Act",
+    shortGameplayText: "DPDP Act passed in 2023; state exemptions debated.",
     shortLine:
       "Current controversy: India's DPDP Act (2023) created a data-protection framework; government exemptions and enforcement independence remain debated.",
     originalCommitment:
@@ -599,6 +653,8 @@ export const POLITICAL_CARDS: PoliticalCard[] = [
     id: "controversy-parliamentary-scrutiny",
     type: "current_controversy",
     title: "Parliamentary Scrutiny Debate",
+    gameplayTitle: "Parliament Scrutiny",
+    shortGameplayText: "Bills passing without committee review debated.",
     shortLine:
       "Current controversy: critics say major bills increasingly pass with limited debate or committee scrutiny; the government says business follows parliamentary rules.",
     originalCommitment:
@@ -651,6 +707,19 @@ export function cardKicker(card: PoliticalCard): string {
 export function statusShortLabel(card: PoliticalCard): string {
   if (card.type === "current_controversy") return "Current issue";
   return STATUS_LABELS[card.deliveryStatus];
+}
+
+/** Project a full PoliticalCard into the compact gameplay reveal structure. */
+export function toPoliticalReveal(card: PoliticalCard): PoliticalReveal {
+  return {
+    title: card.gameplayTitle ?? card.title,
+    category: cardKicker(card),
+    year: card.sourceYear,
+    shortGameplayText: card.shortGameplayText ?? card.shortLine,
+    fullExplanation: card.evidenceSummary,
+    deliveryStatus: statusShortLabel(card),
+    sourceUrl: card.sourceUrl,
+  };
 }
 
 export function isPublishable(card: PoliticalCard, todayIso: string): boolean {
