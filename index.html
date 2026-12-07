@@ -38,6 +38,10 @@
       <!-- Phaser canvas mounts here -->
       <div id="game-root" aria-label="Game canvas"></div>
 
+      <!-- Main-menu music: loops on the home screen, starts after the first
+           user interaction (browser autoplay policy) and follows the sound toggle. -->
+      <audio id="menu-music" src="audio/menu-music.mp3" loop preload="metadata"></audio>
+
       <!-- ============ TOP BAR (always available controls) ============ -->
       <header id="topbar" class="hidden-screen">
         <button id="btn-home-top" class="icon-btn" type="button" aria-label="Go to main menu" title="Main menu">⌂</button>
@@ -86,11 +90,11 @@
           </div>
         </div>
         <div id="hud-accuracy" class="hud-accuracy">Shot Accuracy 0% · Shots 0</div>
-        <!-- Correction pass: compact one/two-line reveal ticker. Text only —
-             no panel, no card, pointer-events:none, ~3s fade. -->
+        <!-- Correction pass: compact two-line reveal ticker. Text only —
+             no panel, no card, pointer-events:none, sequential queue. -->
         <div id="reveal-ticker" class="hidden-screen" aria-live="polite">
-          <span id="ticker-kicker">PROMISE REVEALED</span>
-          <span id="ticker-text"></span>
+          <div id="ticker-kicker">PROMISE REVEALED</div>
+          <div id="ticker-text"></div>
         </div>
       </section>
 
@@ -114,7 +118,7 @@
         <div class="home-top">
           <h1 class="game-logo">MODI <span>PROMISE</span> POP&nbsp;🎈</h1>
           <p class="tagline">BURST THE BALLOONS. REVEAL THE PROMISES.</p>
-          <p class="home-instruction">Tap the balloons. Rahul will do the rest!</p>
+          <p class="home-instruction">Tap anywhere to shoot. Lead your targets — Rahul's arrows fly true ballistics!</p>
         </div>
         <div class="home-panel panel">
           <div class="difficulty-label" id="difficulty-label">Difficulty</div>
@@ -139,7 +143,7 @@
           <div id="home-best" class="home-best">Personal best: 0</div>
           <p class="disclaimer">
             Unofficial political satire. Balloons reveal documented public commitments and current controversies —
-            tap a reveal for its sources. Not affiliated with any party or public figure.
+            full sources in About &amp; sources. Not affiliated with any party or public figure.
           </p>
         </div>
       </section>
@@ -204,7 +208,7 @@
         <div class="dialog-card panel">
           <h2>How to play</h2>
           <ol class="howto-list">
-            <li><strong>🎈 Tap a balloon</strong><br />Rahul automatically aims and shoots an arrow. No manual aiming needed.</li>
+            <li><strong>🎈 Tap anywhere to shoot</strong><br />Rahul fires a ballistic arrow toward your tap point (up to 45° above horizontal). No homing — lead moving balloons, and empty-sky taps count as misses!</li>
             <li><strong>💥 Burst the balloons</strong><br />Every successful hit reveals a documented political commitment or a clearly-labelled current controversy. A short text ticker shows what was revealed — full sources are on the About &amp; Sources screen.</li>
             <li><strong>🔥 Build combos</strong><br />3 hits in a row = ×2, 6 = ×3, 10 = ×5. A miss or 2.5s without a hit resets the combo. Escaped balloons are counted separately.</li>
             <li><strong>⏱ Beat the clock</strong><br />Score as many points as possible in 60 seconds. Balloons get faster as time runs out.</li>
