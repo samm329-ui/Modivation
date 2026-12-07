@@ -60,11 +60,25 @@ export interface ShotLogEntry {
 
 let nextArrowId = 1;
 
+interface TrailSample {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  ageMs: number;
+  maxAgeMs: number;
+}
+
 export class ArrowManager {
   private active: Arrow[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
   private accumulator = 0;
   private shotLog: ShotLogEntry[] = [];
+  private trailGfx: Phaser.GameObjects.Graphics;
+  private trailSamples: TrailSample[] = [];
+  private trailTickMs = 0;
+  lastProjectilePos: { x: number; y: number } | null = null;
+  lastShotResult: "hit" | "miss" | "none" = "none";
 
   getShotLog(): readonly ShotLogEntry[] {
     return this.shotLog;
@@ -78,7 +92,9 @@ export class ArrowManager {
     private scene: Phaser.Scene,
     private getTargets: () => ArrowTarget[],
     private callbacks: ArrowCallbacks,
-  ) {}
+  ) {
+    this.trailGfx = scene.add.graphics().setDepth(27);
+  }
 
   get activeCount(): number {
     return this.active.length;
@@ -87,6 +103,7 @@ export class ArrowManager {
   fireBallistic(
     origin: { x: number; y: number },
     targetPoint: { x: number; y: number },
+    arrowLenPx?: number,
   ): Arrow | null {
     if (this.active.length >= MAX_ACTIVE_ARROWS) return null;
     const w = this.scene.scale.width;
@@ -94,8 +111,12 @@ export class ArrowManager {
     const { vx, vy, flightTime } = computeBallisticVelocity(origin, targetPoint, Math.hypot(w, h));
 
     const img = this.pool.pop() ?? this.scene.add.image(0, 0, "rahul-arrow").setDepth(28);
-    const len = Phaser.Math.Clamp(Math.min(w, h) * 0.22, 88, 175);
-    img.setDisplaySize(len, (len * 75) / 733);
+    const isMobile = w <= 600;
+    const len = arrowLenPx ?? (isMobile
+      ? Phaser.Math.Clamp(w * 0.1, 34, 40)
+      : Phaser.Math.Clamp(Math.min(w, h) * 0.16, 86, 165));
+    const displayH = isMobile ? Math.max(7, (len * 75) / 733) : (len * 75) / 733;
+    img.setDisplaySize(len, displayH);
     img.setPosition(origin.x, origin.y);
     img.setRotation(Math.atan2(vy, vx));
     img.setVisible(true).setActive(true).setAlpha(1).clearTint();
@@ -142,12 +163,50 @@ export class ArrowManager {
     if (steps >= 16) this.accumulator = 0; // avoid spiral of death after hitches
     // Render with interpolation between physics steps.
     const alpha = Phaser.Math.Clamp(this.accumulator / PHYSICS_STEP, 0, 1);
+    this.trailTickMs += deltaMs;
+    const emitTrail = this.trailTickMs >= 16;
+    if (emitTrail) this.trailTickMs = 0;
+
     for (const a of this.active) {
       const rx = a.prevX + (a.x - a.prevX) * alpha;
       const ry = a.prevY + (a.y - a.prevY) * alpha;
       a.image.setPosition(rx, ry);
       a.image.setRotation(Math.atan2(a.vy, a.vx));
+      this.lastProjectilePos = { x: Math.round(rx), y: Math.round(ry) };
+      if (emitTrail) {
+        const ang = Math.atan2(a.vy, a.vx);
+        const tailLen = Math.min(20, Math.hypot(a.vx, a.vy) * 0.022);
+        this.trailSamples.push({
+          x0: rx - Math.cos(ang) * tailLen,
+          y0: ry - Math.sin(ang) * tailLen,
+          x1: rx,
+          y1: ry,
+          ageMs: 0,
+          maxAgeMs: 140,
+        });
+      }
     }
+    this.updateTrail(deltaMs);
+  }
+
+  private updateTrail(deltaMs: number): void {
+    if (this.trailSamples.length > 72) {
+      this.trailSamples.splice(0, this.trailSamples.length - 72);
+    }
+    this.trailGfx.clear();
+    const alive: TrailSample[] = [];
+    for (const s of this.trailSamples) {
+      s.ageMs += deltaMs;
+      if (s.ageMs >= s.maxAgeMs) continue;
+      alive.push(s);
+      const t = 1 - s.ageMs / s.maxAgeMs;
+      this.trailGfx.lineStyle(2.4, 0xfff3b0, t * 0.65);
+      this.trailGfx.beginPath();
+      this.trailGfx.moveTo(s.x0, s.y0);
+      this.trailGfx.lineTo(s.x1, s.y1);
+      this.trailGfx.strokePath();
+    }
+    this.trailSamples = alive;
   }
 
   private stepPhysics(dt: number, targets: ArrowTarget[]): void {
@@ -177,6 +236,8 @@ export class ArrowManager {
       }
       if (bestTarget && !a.settled) {
         a.settled = true;
+        this.lastShotResult = "hit";
+        this.lastProjectilePos = { x: Math.round(a.x), y: Math.round(a.y) };
         const entry = this.shotLog.find((e) => e.id === a.id);
         if (entry) {
           entry.result = "hit";
@@ -190,6 +251,8 @@ export class ArrowManager {
       const offscreen = a.x < -140 || a.x > w + 140 || a.y < -160 || a.y > h + 140;
       if (!a.settled && (offscreen || a.ageMs > a.maxLifeMs)) {
         a.settled = true;
+        this.lastShotResult = "miss";
+        this.lastProjectilePos = { x: Math.round(a.x), y: Math.round(a.y) };
         const entry = this.shotLog.find((e) => e.id === a.id);
         if (entry) {
           entry.result = "miss";
@@ -214,11 +277,16 @@ export class ArrowManager {
       this.pool.push(a.image);
     }
     this.active = [];
+    this.trailSamples = [];
+    this.trailGfx.clear();
     this.accumulator = 0;
+    this.lastProjectilePos = null;
+    this.lastShotResult = "none";
   }
 
   destroy(): void {
     this.clearAll();
+    this.trailGfx.destroy();
     for (const img of this.pool) img.destroy();
     this.pool = [];
   }
