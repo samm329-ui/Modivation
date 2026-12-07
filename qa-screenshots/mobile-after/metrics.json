@@ -1,0 +1,811 @@
+[
+  {
+    "viewport": "320x568",
+    "errors": [],
+    "scaleFactor": 0.1627,
+    "root": {
+      "x": 19,
+      "y": 554
+    },
+    "figLeftX": 19,
+    "figRightX": 175,
+    "headTopY": 385,
+    "bowTopY": 372,
+    "feetY": 554,
+    "figHeightPx": 168,
+    "grip": {
+      "x": 162,
+      "y": 432
+    },
+    "hudBottom": 196,
+    "hudTop": 44,
+    "hudParts": {
+      "main": {
+        "top": 44,
+        "bottom": 82,
+        "h": 38
+      },
+      "row2": {
+        "top": 86,
+        "bottom": 129,
+        "h": 43
+      },
+      "accuracy": null,
+      "ticker": {
+        "top": 137,
+        "bottom": 196,
+        "h": 59
+      }
+    },
+    "spawnDebug": {
+      "spawned": 7,
+      "inCone": 7,
+      "invalidAttempts": 0,
+      "entryYs": [
+        342,
+        342,
+        342,
+        342,
+        342,
+        342,
+        342
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 320,
+    "balloons": [
+      {
+        "x": 318,
+        "y": 355,
+        "w": 37,
+        "h": 66,
+        "behind": false,
+        "elevDeg": 26
+      }
+    ]
+  },
+  {
+    "viewport": "360x640",
+    "errors": [],
+    "scaleFactor": 0.1862,
+    "root": {
+      "x": 22,
+      "y": 624
+    },
+    "figLeftX": 22,
+    "figRightX": 200,
+    "headTopY": 431,
+    "bowTopY": 416,
+    "feetY": 624,
+    "figHeightPx": 193,
+    "grip": {
+      "x": 185,
+      "y": 484
+    },
+    "hudBottom": 196,
+    "hudTop": 44,
+    "hudParts": {
+      "main": {
+        "top": 44,
+        "bottom": 82,
+        "h": 38
+      },
+      "row2": {
+        "top": 86,
+        "bottom": 129,
+        "h": 43
+      },
+      "accuracy": null,
+      "ticker": {
+        "top": 137,
+        "bottom": 196,
+        "h": 59
+      }
+    },
+    "spawnDebug": {
+      "spawned": 7,
+      "inCone": 7,
+      "invalidAttempts": 0,
+      "entryYs": [
+        376,
+        376,
+        376,
+        376,
+        376,
+        376,
+        376
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 360,
+    "balloons": [
+      {
+        "x": 324,
+        "y": 423,
+        "w": 41,
+        "h": 74,
+        "behind": false,
+        "elevDeg": 23
+      }
+    ]
+  },
+  {
+    "viewport": "375x667",
+    "errors": [],
+    "scaleFactor": 0.1941,
+    "root": {
+      "x": 23,
+      "y": 650
+    },
+    "figLeftX": 23,
+    "figRightX": 208,
+    "headTopY": 449,
+    "bowTopY": 433,
+    "feetY": 650,
+    "figHeightPx": 201,
+    "grip": {
+      "x": 192,
+      "y": 504
+    },
+    "hudBottom": 214,
+    "hudTop": 44,
+    "hudParts": {
+      "main": {
+        "top": 44,
+        "bottom": 82,
+        "h": 38
+      },
+      "row2": {
+        "top": 86,
+        "bottom": 129,
+        "h": 43
+      },
+      "accuracy": {
+        "top": 133,
+        "bottom": 147,
+        "h": 14
+      },
+      "ticker": {
+        "top": 155,
+        "bottom": 214,
+        "h": 59
+      }
+    },
+    "spawnDebug": {
+      "spawned": 7,
+      "inCone": 7,
+      "invalidAttempts": 0,
+      "entryYs": [
+        398,
+        398,
+        398,
+        398,
+        398,
+        398,
+        398
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 375,
+    "balloons": [
+      {
+        "x": 348,
+        "y": 422,
+        "w": 43,
+        "h": 77,
+        "behind": false,
+        "elevDeg": 28
+      }
+    ]
+  },
+  {
+    "viewport": "390x844",
+    "errors": [],
+    "scaleFactor": 0.2456,
+    "root": {
+      "x": 23,
+      "y": 823
+    },
+    "figLeftX": 23,
+    "figRightX": 258,
+    "headTopY": 568,
+    "bowTopY": 548,
+    "feetY": 822,
+    "figHeightPx": 254,
+    "grip": {
+      "x": 238,
+      "y": 638
+    },
+    "hudBottom": 230,
+    "hudTop": 44,
+    "hudParts": {
+      "main": {
+        "top": 44,
+        "bottom": 86,
+        "h": 42
+      },
+      "row2": {
+        "top": 90,
+        "bottom": 135,
+        "h": 45
+      },
+      "accuracy": {
+        "top": 139,
+        "bottom": 154,
+        "h": 15
+      },
+      "ticker": {
+        "top": 165,
+        "bottom": 230,
+        "h": 65
+      }
+    },
+    "spawnDebug": {
+      "spawned": 8,
+      "inCone": 8,
+      "invalidAttempts": 0,
+      "entryYs": [
+        529,
+        529,
+        529,
+        529,
+        529,
+        529,
+        529,
+        529
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 390,
+    "balloons": [
+      {
+        "x": 349,
+        "y": 586,
+        "w": 45,
+        "h": 80,
+        "behind": false,
+        "elevDeg": 25
+      },
+      {
+        "x": 404,
+        "y": 533,
+        "w": 45,
+        "h": 80,
+        "behind": false,
+        "elevDeg": 32
+      }
+    ]
+  },
+  {
+    "viewport": "412x915",
+    "errors": [],
+    "scaleFactor": 0.2663,
+    "root": {
+      "x": 25,
+      "y": 892
+    },
+    "figLeftX": 25,
+    "figRightX": 279,
+    "headTopY": 616,
+    "bowTopY": 594,
+    "feetY": 892,
+    "figHeightPx": 276,
+    "grip": {
+      "x": 258,
+      "y": 692
+    },
+    "hudBottom": 231,
+    "hudTop": 44,
+    "hudParts": {
+      "main": {
+        "top": 44,
+        "bottom": 87,
+        "h": 43
+      },
+      "row2": {
+        "top": 91,
+        "bottom": 136,
+        "h": 45
+      },
+      "accuracy": {
+        "top": 140,
+        "bottom": 155,
+        "h": 15
+      },
+      "ticker": {
+        "top": 166,
+        "bottom": 231,
+        "h": 65
+      }
+    },
+    "spawnDebug": {
+      "spawned": 8,
+      "inCone": 8,
+      "invalidAttempts": 0,
+      "entryYs": [
+        581,
+        581,
+        581,
+        581,
+        581,
+        581,
+        581,
+        581
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 412,
+    "balloons": [
+      {
+        "x": 369,
+        "y": 640,
+        "w": 47,
+        "h": 85,
+        "behind": false,
+        "elevDeg": 25
+      },
+      {
+        "x": 429,
+        "y": 583,
+        "w": 47,
+        "h": 85,
+        "behind": false,
+        "elevDeg": 32
+      }
+    ]
+  },
+  {
+    "viewport": "430x932",
+    "errors": [],
+    "scaleFactor": 0.2712,
+    "root": {
+      "x": 26,
+      "y": 909
+    },
+    "figLeftX": 26,
+    "figRightX": 285,
+    "headTopY": 628,
+    "bowTopY": 605,
+    "feetY": 908,
+    "figHeightPx": 281,
+    "grip": {
+      "x": 263,
+      "y": 705
+    },
+    "hudBottom": 232,
+    "hudTop": 44,
+    "hudParts": {
+      "main": {
+        "top": 44,
+        "bottom": 88,
+        "h": 44
+      },
+      "row2": {
+        "top": 92,
+        "bottom": 137,
+        "h": 45
+      },
+      "accuracy": {
+        "top": 141,
+        "bottom": 156,
+        "h": 15
+      },
+      "ticker": {
+        "top": 167,
+        "bottom": 232,
+        "h": 65
+      }
+    },
+    "spawnDebug": {
+      "spawned": 7,
+      "inCone": 7,
+      "invalidAttempts": 0,
+      "entryYs": [
+        585,
+        585,
+        585,
+        585,
+        585,
+        585,
+        585
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 430,
+    "balloons": [
+      {
+        "x": 406,
+        "y": 628,
+        "w": 50,
+        "h": 88,
+        "behind": false,
+        "elevDeg": 28
+      }
+    ]
+  },
+  {
+    "viewport": "768x1024",
+    "errors": [],
+    "scaleFactor": 0.2872,
+    "root": {
+      "x": 38,
+      "y": 999
+    },
+    "figLeftX": 38,
+    "figRightX": 313,
+    "headTopY": 702,
+    "bowTopY": 678,
+    "feetY": 999,
+    "figHeightPx": 297,
+    "grip": {
+      "x": 290,
+      "y": 783
+    },
+    "hudBottom": 274,
+    "hudTop": 58,
+    "hudParts": {
+      "main": {
+        "top": 58,
+        "bottom": 114,
+        "h": 56
+      },
+      "row2": {
+        "top": 120,
+        "bottom": 180,
+        "h": 60
+      },
+      "accuracy": {
+        "top": 186,
+        "bottom": 201,
+        "h": 15
+      },
+      "ticker": {
+        "top": 214,
+        "bottom": 274,
+        "h": 61
+      }
+    },
+    "spawnDebug": {
+      "spawned": 6,
+      "inCone": 6,
+      "invalidAttempts": 2,
+      "entryYs": [
+        596,
+        596,
+        596,
+        596,
+        596,
+        596
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 768,
+    "balloons": [
+      {
+        "x": 790,
+        "y": 595,
+        "w": 79,
+        "h": 140,
+        "behind": false,
+        "elevDeg": 21
+      }
+    ]
+  },
+  {
+    "viewport": "1366x768",
+    "errors": [],
+    "scaleFactor": 0.2751,
+    "root": {
+      "x": 27,
+      "y": 757
+    },
+    "figLeftX": 27,
+    "figRightX": 290,
+    "headTopY": 471,
+    "bowTopY": 449,
+    "feetY": 756,
+    "figHeightPx": 285,
+    "grip": {
+      "x": 268,
+      "y": 549
+    },
+    "hudBottom": 201,
+    "hudTop": 58,
+    "hudParts": {
+      "main": {
+        "top": 58,
+        "bottom": 114,
+        "h": 56
+      },
+      "row2": {
+        "top": 120,
+        "bottom": 180,
+        "h": 60
+      },
+      "accuracy": {
+        "top": 186,
+        "bottom": 201,
+        "h": 15
+      },
+      "ticker": null
+    },
+    "spawnDebug": {
+      "spawned": 8,
+      "inCone": 8,
+      "invalidAttempts": 0,
+      "entryYs": [
+        382,
+        382,
+        382,
+        382,
+        382,
+        382,
+        382,
+        382
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 1366,
+    "balloons": [
+      {
+        "x": 1267,
+        "y": 366,
+        "w": 67,
+        "h": 119,
+        "behind": false,
+        "elevDeg": 10
+      },
+      {
+        "x": 1330,
+        "y": 262,
+        "w": 67,
+        "h": 119,
+        "behind": false,
+        "elevDeg": 15
+      },
+      {
+        "x": 1390,
+        "y": 381,
+        "w": 67,
+        "h": 119,
+        "behind": false,
+        "elevDeg": 9
+      }
+    ]
+  },
+  {
+    "viewport": "1920x1080",
+    "errors": [],
+    "scaleFactor": 0.4115,
+    "root": {
+      "x": 38,
+      "y": 1063
+    },
+    "figLeftX": 38,
+    "figRightX": 432,
+    "headTopY": 636,
+    "bowTopY": 603,
+    "feetY": 1062,
+    "figHeightPx": 426,
+    "grip": {
+      "x": 398,
+      "y": 753
+    },
+    "hudBottom": 201,
+    "hudTop": 58,
+    "hudParts": {
+      "main": {
+        "top": 58,
+        "bottom": 114,
+        "h": 56
+      },
+      "row2": {
+        "top": 120,
+        "bottom": 180,
+        "h": 60
+      },
+      "accuracy": {
+        "top": 186,
+        "bottom": 201,
+        "h": 15
+      },
+      "ticker": null
+    },
+    "spawnDebug": {
+      "spawned": 0,
+      "inCone": 0,
+      "invalidAttempts": 9,
+      "entryYs": []
+    },
+    "topbarH": 44,
+    "docScrollW": 1920,
+    "balloons": []
+  },
+  {
+    "viewport": "568x320",
+    "errors": [],
+    "scaleFactor": 0.0811,
+    "root": {
+      "x": 23,
+      "y": 314
+    },
+    "figLeftX": 23,
+    "figRightX": 100,
+    "headTopY": 230,
+    "bowTopY": 223,
+    "feetY": 314,
+    "figHeightPx": 84,
+    "grip": {
+      "x": 94,
+      "y": 253
+    },
+    "hudBottom": 171,
+    "hudTop": 38,
+    "hudParts": {
+      "main": {
+        "top": 38,
+        "bottom": 75,
+        "h": 37
+      },
+      "row2": {
+        "top": 78,
+        "bottom": 118,
+        "h": 40
+      },
+      "accuracy": null,
+      "ticker": {
+        "top": 124,
+        "bottom": 171,
+        "h": 47
+      }
+    },
+    "spawnDebug": {
+      "spawned": 7,
+      "inCone": 7,
+      "invalidAttempts": 0,
+      "entryYs": [
+        181,
+        181,
+        181,
+        181,
+        181,
+        181,
+        181
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 568,
+    "balloons": [
+      {
+        "x": 530,
+        "y": 145,
+        "w": 34,
+        "h": 61,
+        "behind": false,
+        "elevDeg": 14
+      }
+    ]
+  },
+  {
+    "viewport": "844x390",
+    "errors": [],
+    "scaleFactor": 0.0988,
+    "root": {
+      "x": 34,
+      "y": 382
+    },
+    "figLeftX": 34,
+    "figRightX": 128,
+    "headTopY": 280,
+    "bowTopY": 272,
+    "feetY": 382,
+    "figHeightPx": 102,
+    "grip": {
+      "x": 120,
+      "y": 308
+    },
+    "hudBottom": 155,
+    "hudTop": 38,
+    "hudParts": {
+      "main": {
+        "top": 38,
+        "bottom": 75,
+        "h": 37
+      },
+      "row2": {
+        "top": 78,
+        "bottom": 118,
+        "h": 40
+      },
+      "accuracy": null,
+      "ticker": {
+        "top": 124,
+        "bottom": 155,
+        "h": 31
+      }
+    },
+    "spawnDebug": {
+      "spawned": 7,
+      "inCone": 7,
+      "invalidAttempts": 0,
+      "entryYs": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 844,
+    "balloons": []
+  },
+  {
+    "viewport": "932x430",
+    "errors": [],
+    "scaleFactor": 0.109,
+    "root": {
+      "x": 37,
+      "y": 421
+    },
+    "figLeftX": 37,
+    "figRightX": 141,
+    "headTopY": 308,
+    "bowTopY": 300,
+    "feetY": 421,
+    "figHeightPx": 113,
+    "grip": {
+      "x": 133,
+      "y": 339
+    },
+    "hudBottom": 155,
+    "hudTop": 38,
+    "hudParts": {
+      "main": {
+        "top": 38,
+        "bottom": 75,
+        "h": 37
+      },
+      "row2": {
+        "top": 78,
+        "bottom": 118,
+        "h": 40
+      },
+      "accuracy": null,
+      "ticker": {
+        "top": 124,
+        "bottom": 155,
+        "h": 31
+      }
+    },
+    "spawnDebug": {
+      "spawned": 8,
+      "inCone": 8,
+      "invalidAttempts": 0,
+      "entryYs": [
+        221,
+        221,
+        221,
+        221,
+        221,
+        221,
+        221,
+        221
+      ]
+    },
+    "topbarH": 44,
+    "docScrollW": 932,
+    "balloons": [
+      {
+        "x": 949,
+        "y": 221,
+        "w": 46,
+        "h": 82,
+        "behind": false,
+        "elevDeg": 8
+      }
+    ]
+  }
+]
