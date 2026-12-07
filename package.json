@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Modi Promise Pop — a free browser archery arcade game and political satire. Tap anywhere, fire ballistic arrows, pop Modi-face balloons and reveal sourced promises vs controversies in 60 seconds. Unofficial parody; not affiliated with any political party or public figure.",
   "license": "MIT",
-  "homepage": "https://github.com/samm329-ui/Modivation#readme",
+  "homepage": "https://modivation.vercel.app/",
   "bugs": {
     "url": "https://github.com/samm329-ui/Modivation/issues"
   },

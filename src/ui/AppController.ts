@@ -531,7 +531,7 @@ export class AppController {
       promisesRevealed: result.promisesRevealed,
       controversiesRevealed: result.controversiesRevealed,
     };
-    const url = location.origin !== "null" && location.href.startsWith("http") ? location.href.split("#")[0] : "https://modi-promise-pop.vercel.app/";
+    const url = location.origin !== "null" && location.href.startsWith("http") ? location.href.split("#")[0] : "https://modivation.vercel.app/";
     const text =
       `I scored ${result.score} points in Modi Promise Pop! ${performanceRating(fakeStats)} · ` +
       `${result.hits} hits · ${fmtAccuracy(result.accuracy)} accuracy. Can you beat my score?`;

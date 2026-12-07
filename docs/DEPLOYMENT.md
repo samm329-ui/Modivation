@@ -12,8 +12,8 @@ SPA rewrites, and immutable caching for `/assets/*`.
    - Build command: `npm run build`
    - Output directory: `dist`
 4. Deploy. Every push to `main` redeploys automatically.
-5. Optional: attach a domain (e.g. `modi-promise-pop.vercel.app` is the
-   default project subdomain Vercel assigns based on project name).
+5. The production site is at `https://modivation.vercel.app/` (optional:
+   attach a custom domain in Vercel project settings).
 
 ## Option B — Vercel CLI
 
