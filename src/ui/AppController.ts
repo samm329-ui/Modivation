@@ -47,7 +47,9 @@ export class AppController {
   private state: GameState = "HOME";
   private readonly rigTest: boolean;
   private menuMusic: HTMLAudioElement | null = null;
-  private menuMusicStarted = false;
+  private gameplayMusic: HTMLAudioElement | null = null;
+  /** True while the browser refuses audible playback until a user gesture. */
+  private soundBlocked = false;
 
   constructor(private getScene: () => GameScene | null) {
     this.rigTest = new URLSearchParams(location.search).has("rigtest");
@@ -96,6 +98,7 @@ export class AppController {
     click("btn-share", () => void this.shareScore());
     click("btn-save-card", () => void this.saveScoreCard());
     click("btn-sound", () => this.toggleSound());
+    click("sound-hint", () => this.syncMenuMusic());
     click("btn-pause", () => this.sceneRef()?.pauseGame());
 
     $("btn-home-top").addEventListener("click", () => {
@@ -172,14 +175,21 @@ export class AppController {
       this.menuMusic.loop = true;
       this.menuMusic.volume = 0.35;
       this.menuMusic.addEventListener("playing", () => {
-        this.menuMusicStarted = true;
+        this.soundBlocked = false;
+        this.updateSoundHint();
       });
       // Try right away: the browser allows this for returning visitors (or
       // when autoplay is permitted); otherwise the first gesture starts it.
-      void this.menuMusic.play().catch(() => undefined);
+      void this.menuMusic.play().catch((err: unknown) => this.onMenuMusicBlocked(err));
+    }
+    this.gameplayMusic = document.getElementById("gameplay-music") as HTMLAudioElement | null;
+    if (this.gameplayMusic) {
+      this.gameplayMusic.loop = true;
+      this.gameplayMusic.volume = 0.35; // same normal level as the menu music
     }
     const onFirstGesture = () => {
       this.syncMenuMusic();
+      this.syncGameplayMusic();
     };
     // Some browsers (mobile Safari, in-app webviews) only treat
     // click/touchend as a valid gesture for audio, not pointerdown, so
@@ -316,6 +326,7 @@ export class AppController {
     }
     this.show("topbar");
     this.refreshHomeBest();
+    this.updateSoundHint();
     if (!this.storage.get().tutorialSeen) {
       this.show("screen-howto");
     }
@@ -333,6 +344,8 @@ export class AppController {
     // sound/music button stays clickable there.
     $("topbar").classList.toggle("topbar-front", state === "HOME");
     this.syncMenuMusic();
+    this.syncGameplayMusic();
+    this.updateSoundHint();
     const scene = this.sceneRef();
     if (state === "HOME") {
       this.hide("hud");
@@ -578,6 +591,7 @@ export class AppController {
     const scene = this.sceneRef();
     if (!scene) return;
     this.sessionReveals = [];
+    if (this.gameplayMusic) this.gameplayMusic.currentTime = 0;
     this.hide("screen-pause");
     this.hide("screen-gameover");
     this.hideTicker(true);
@@ -769,7 +783,7 @@ export class AppController {
   private ensureMenuMusicPlaying(): void {
     if (!this.audioEnabled || document.hidden) return;
     if (!this.menuMusic || !this.menuMusic.paused) return;
-    void this.menuMusic.play().catch(() => undefined);
+    void this.menuMusic.play().catch((err: unknown) => this.onMenuMusicBlocked(err));
   }
 
   private syncMenuMusic(): void {
@@ -787,6 +801,22 @@ export class AppController {
   }
 
   /**
+   * Gameplay bed. Runs only while PLAYING; paused on pause, reveal, game
+   * over or home. play() is retried on the next tap if the browser blocked
+   * it (autoplay policy).
+   */
+  private syncGameplayMusic(): void {
+    const el = this.gameplayMusic;
+    if (!el) return;
+    if (!this.audioEnabled || document.hidden || this.state !== "PLAYING") {
+      if (!el.paused) el.pause();
+      return;
+    }
+    if (!el.paused) return;
+    void el.play().catch(() => undefined);
+  }
+
+  /**
    * Start playback directly from a "Main menu" click. Strict mobile
    * browsers only honour play() called inside the gesture handler, not from
    * a later scene state-change callback.
@@ -794,7 +824,25 @@ export class AppController {
   private startMenuMusicFromGesture(): void {
     if (!this.audioEnabled || !this.menuMusic) return;
     this.menuMusic.volume = 0.35;
-    void this.menuMusic.play().catch(() => undefined);
+    void this.menuMusic.play().catch((err: unknown) => this.onMenuMusicBlocked(err));
+  }
+
+  private onMenuMusicBlocked(err: unknown): void {
+    if (err instanceof Error && err.name === "NotAllowedError") {
+      this.soundBlocked = true;
+      this.updateSoundHint();
+    }
+  }
+
+  /**
+   * Browsers block audible autoplay until a gesture. Rather than showing a
+   * sound-on icon with silence, surface a one-tap hint on the home screen.
+   */
+  private updateSoundHint(): void {
+    const el = document.getElementById("sound-hint");
+    if (!el) return;
+    const show = this.state === "HOME" && this.audioEnabled && this.soundBlocked;
+    el.classList.toggle("hidden-screen", !show);
   }
 
   // ------------------------------------------------------------------ sound
@@ -811,12 +859,6 @@ export class AppController {
   }
 
   private toggleSound(): void {
-    // Autoplay-blocked first visit: the song has never actually played, so
-    // the first tap on the sound button should start it, not mute silence.
-    if (this.audioEnabled && this.state === "HOME" && !this.menuMusicStarted) {
-      this.syncMenuMusic();
-      return;
-    }
     const next = !this.audioEnabled;
     this.storage.setSoundEnabled(next);
     this.syncSoundButton();
@@ -829,6 +871,8 @@ export class AppController {
     } else {
       this.pauseMenuMusic();
     }
+    this.syncGameplayMusic();
+    this.updateSoundHint();
   }
 }
 
